@@ -3,7 +3,7 @@ global.IS_REACT_ACT_ENVIRONMENT = true
 import React, { useState } from "react"
 import { createRoot } from "react-dom/client"
 import { act } from "react"
-import { RecipeCard, CakeLayerCalibrationCard } from "./MasterList"
+import { RecipeCard, CakeLayerCalibrationCard, PortionsSettingsCard } from "./MasterList"
 import { calculateDensity } from "../../lib/cakeGeometry"
 
 // Mock UI components
@@ -190,5 +190,82 @@ describe("Recipe Calibration Display & Interaction Tests", () => {
 
     expect(isUncalCalibrated).toBe(false)
     expect(isCalCalibrated).toBe(true)
+  })
+
+  it("6. RecipeCard correctly displays Portions badge, batch cost, and cost per portion", async () => {
+    const portionRecipe = {
+      id: "rec-brownie",
+      name: "Fudge Brownies",
+      type: "portions",
+      perBatch: 40,
+      breakagePct: 5,
+      ing: [
+        { iid: "ing-1", qty: 2 } // 2 units * $5 = $10
+      ]
+    }
+    const mockInventory = [
+      { id: "ing-1", name: "Chocolate", cost: 5, unit: "kg" }
+    ]
+
+    await act(async () => {
+      root = createRoot(container)
+      root.render(
+        <RecipeCard
+          r={portionRecipe}
+          inventory={mockInventory}
+          isOwner={true}
+          onEdit={jest.fn()}
+          onDelete={jest.fn()}
+          onDuplicate={jest.fn()}
+        />
+      )
+    })
+
+    expect(container.textContent).toContain("Portions · 40 portions/batch")
+    expect(container.textContent).toContain("/portion")
+    expect(container.textContent).toContain("Fudge Brownies")
+
+    // Click card header to expand
+    const header = container.querySelector("div[style*='cursor: pointer']") || container.firstElementChild
+    await act(async () => {
+      header.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    })
+
+    expect(container.textContent).toContain("Cost per portion")
+  })
+
+  it("7. PortionsSettingsCard renders and allows updating portions yield and waste %", async () => {
+    function TestPortionsWrapper() {
+      const [modal, setModal] = useState({
+        type: "portions",
+        perBatch: 40,
+        breakagePct: 5
+      })
+      return (
+        <div>
+          <PortionsSettingsCard recipeModal={modal} setRecipeModal={setModal} />
+          <div data-testid="yield-val">{modal.perBatch}</div>
+          <div data-testid="waste-val">{modal.breakagePct}</div>
+        </div>
+      )
+    }
+
+    await act(async () => {
+      root = createRoot(container)
+      root.render(<TestPortionsWrapper />)
+    })
+
+    expect(container.textContent).toContain("Portions & Yield Settings")
+    const inputs = container.querySelectorAll("input[type='number']")
+    expect(inputs.length).toBe(2)
+
+    // Update yield input
+    await act(async () => {
+      const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set
+      nativeSetter.call(inputs[0], "50")
+      inputs[0].dispatchEvent(new Event("change", { bubbles: true }))
+    })
+
+    expect(container.querySelector("[data-testid='yield-val']").textContent).toBe("50")
   })
 })

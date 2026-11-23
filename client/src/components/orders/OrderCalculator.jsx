@@ -9,7 +9,8 @@
  */
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { Btn, iSt, Inp, Sel, Card, SHead, SearchableSelect } from "../common/ui.jsx"
-import { fmt, uid, today, MONTHS, SPECIAL_DATE_TYPES, parseSpecialDate, formatSpecialDate, mapCategory, isDecorationCategory } from "../../lib/helpers.js"
+import { fmt, uid, today, MONTHS, SPECIAL_DATE_TYPES, parseSpecialDate, formatSpecialDate, mapCategory, isDecorationCategory, getCurrencySymbol } from "../../lib/helpers.js"
+import { CurrencyConverterModal } from "../common/CurrencyConverterModal.jsx"
 import {
   planArea,
   perimeter,
@@ -664,6 +665,8 @@ const parseBirthdayMonth = (bStr = "") => parseSpecialDate(bStr).month
 const parseBirthdayDay = (bStr = "") => parseSpecialDate(bStr).day
 
 export function OrderCalculator({ inventory, recipes, settings, setView, company }) {
+  const [converterModalOpen, setConverterModalOpen] = useState(false)
+  const currSym = getCurrencySymbol(company?.currencySymbol || company?.currency)
   const [panLib, setPanLib] = useState(() => getPanLibrary())
   useEffect(() => {
     const handlePanUpdate = () => setPanLib(getPanLibrary())
@@ -876,13 +879,14 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
   }
 
   const layerRecipes = recipes.filter(r => !r.type || r.type === "layer" || r.type === "cake_layer")
-  const coveringRecipes = recipes.filter(r => r.type === "covering")
-  const pastryRecipes = recipes.filter(r => r.type === "pastry")
+  const coveringRecipes = recipes.filter(r => r.type === "covering" || r.type === "filling")
+  const pastryRecipes = recipes.filter(r => r.type === "pastry" || r.type === "made_piece")
+  const portionsRecipes = recipes.filter(r => r.type === "portions" || r.type === "portion" || r.type === "slab")
   const allRecipes = recipes
 
   const fillingRecipes = useMemo(() => {
     return recipes.filter(r => {
-      if (r.type === "cake_layer" || r.type === "pastry") return false
+      if (r.type === "cake_layer" || r.type === "layer" || r.type === "pastry" || r.type === "portions" || r.type === "portion" || r.type === "slab") return false
       if (r.job_filling !== undefined || r.can_fill !== undefined) {
         return Boolean(r.job_filling || r.can_fill)
       }
@@ -895,7 +899,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
 
   const crumbRecipes = useMemo(() => {
     return recipes.filter(r => {
-      if (r.type === "cake_layer" || r.type === "pastry") return false
+      if (r.type === "cake_layer" || r.type === "layer" || r.type === "pastry" || r.type === "portions" || r.type === "portion" || r.type === "slab") return false
       if (r.job_crumb !== undefined || r.can_crumb !== undefined) {
         return Boolean(r.job_crumb || r.can_crumb)
       }
@@ -908,7 +912,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
 
   const finishRecipes = useMemo(() => {
     return recipes.filter(r => {
-      if (r.type === "cake_layer" || r.type === "pastry") return false
+      if (r.type === "cake_layer" || r.type === "layer" || r.type === "pastry" || r.type === "portions" || r.type === "portion" || r.type === "slab") return false
       if (r.job_finish !== undefined || r.can_finish !== undefined) {
         return Boolean(r.job_finish || r.can_finish)
       }
@@ -1147,16 +1151,17 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
     return list
   }, [recipes, canDoCoveringJob])
 
-  const costPerPiece = (recipeName) => {
-    if (!recipeName) return 0
-    const r = recipes.find(x => x.name.toLowerCase() === recipeName.toLowerCase()) || recipes.find(x => x.name.toLowerCase().includes(recipeName.toLowerCase()))
+  const costPerPiece = (recipeNameOrId) => {
+    if (!recipeNameOrId) return 0
+    const str = String(recipeNameOrId).toLowerCase()
+    const r = recipes.find(x => x.id === recipeNameOrId || (x.name && x.name.toLowerCase() === str)) || recipes.find(x => x.name && x.name.toLowerCase().includes(str))
     if (!r) return 0
     const rawIngs = r.ingredients || r.ing || []
     const totalCost = rawIngs.reduce((s, ing) => {
       const it = inventory.find(x => x.id === (ing.iid || ing.id || ing.inventoryId))
       return s + (it ? (Number(it.cost) || 0) * (Number(ing.qty !== undefined ? ing.qty : ing.quantity) || 0) : 0)
     }, 0)
-    const pieces = Number(r.batchSize || r.perBatch || r.per_batch) || 12
+    const pieces = Number(r.batchSize || r.perBatch || r.per_batch) || (r.type === "portions" ? 40 : 12)
     const breakage = (Number(r.breakagePct ?? r.breakage_pct) || 0) / 100
     return (totalCost / pieces) * (1 + breakage)
   }
@@ -2981,14 +2986,14 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
             <>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8, marginTop: 10 }}>
                 <Inp
-                  label="Making cost (₦)"
+                  label={`Making cost (${currSym})`}
                   type="number"
                   value={item.topper.make}
                   onChange={v => updateItem(item.id, cur => ({ ...cur, topper: { ...cur.topper, make: v } }))}
                   placeholder="5000"
                 />
                 <Inp
-                  label="Delivery to shop (₦)"
+                  label={`Delivery to shop (${currSym})`}
                   type="number"
                   value={item.topper.deliver}
                   onChange={v => updateItem(item.id, cur => ({ ...cur, topper: { ...cur.topper, deliver: v } }))}
@@ -3472,7 +3477,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
                       style={{ ...iSt }}
                     >
                       <option value="">— Select cake flavour —</option>
-                      {(layerRecipes.length > 0 ? layerRecipes : allRecipes).map(r => (
+                      {((layerRecipes.length > 0 || portionsRecipes.length > 0) ? [...layerRecipes, ...portionsRecipes] : allRecipes).map(r => (
                         <option key={r.id} value={r.name}>{r.name}</option>
                       ))}
                     </select>
@@ -3703,7 +3708,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
                   style={{ ...iSt }}
                 >
                   <option value="">— Select item —</option>
-                  {(pastryRecipes.length > 0 ? pastryRecipes : allRecipes).map(r => (
+                  {((portionsRecipes.length > 0 || pastryRecipes.length > 0) ? [...portionsRecipes, ...pastryRecipes] : allRecipes).map(r => (
                     <option key={r.id} value={r.id || r.name}>{r.name}</option>
                   ))}
                 </select>
@@ -4415,6 +4420,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
     const rawPhone = q.clientPhone || ""
     const phone = rawPhone.replace(/[^0-9]/g, "").replace(/^0/, "234")
     const co = loadCompany()
+    const waCurrSym = getCurrencySymbol(co?.currencySymbol || co?.currency || currSym)
 
     const qItems = q.items || items || []
     const itemBlocks = qItems.map((it, idx) => {
@@ -4428,13 +4434,13 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
           `  • Cake ${ti + 1}: ${t.size}" ${t.shape} - ${t.layers?.map(l => (l.qty > 1 ? l.qty + "× " : "") + (l.flavour || "?")).join("/")}${t.coverings?.length ? " (" + t.coverings.map(c => c.type).join(", ") + ")" : ""}`
         ).join("\n")
         const noteLine = it.itemNote ? `\n  • Note: ${it.itemNote}` : ""
-        return `🎂 ${it.name || `Item ${idx + 1} — Cake`} (₦${price.toLocaleString()}):${delivLine}${photoLine}\n${tierLines}${noteLine}`
+        return `🎂 ${it.name || `Item ${idx + 1} — Cake`} (${waCurrSym}${price.toLocaleString()}):${delivLine}${photoLine}\n${tierLines}${noteLine}`
       } else {
         const pLines = (it.pastryItems || []).map(p =>
           `  • ${p.qty}× ${p.flavour || "Pastry"}${p.filling ? ` (${p.filling} filling)` : ""}`
         ).join("\n")
         const noteLine = it.itemNote ? `\n  • Note: ${it.itemNote}` : ""
-        return `🍩 ${it.name || `Item ${idx + 1} — Pastry`} (₦${price.toLocaleString()}):${delivLine}${photoLine}\n${pLines}${noteLine}`
+        return `🍩 ${it.name || `Item ${idx + 1} — Pastry`} (${waCurrSym}${price.toLocaleString()}):${delivLine}${photoLine}\n${pLines}${noteLine}`
       }
     }).join("\n\n")
 
@@ -4445,7 +4451,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
       : (qItems[0]?.deliveryDate ? `\n\n📅 Delivery / Collection: ${qItems[0].deliveryDate}${qItems[0].collectionTime ? ` @ ${qItems[0].collectionTime}` : ""}` : "")
 
     const totalToDisplay = q.grandTotal !== undefined ? q.grandTotal : grandTotal
-    const msg = `Hello ${q.clientName || "there"}! Here is your quote from ${co.name || "our bakery"}:\n\n${itemBlocks}${deliveryPart}${genNotePart}\n\n━━━━━━━━━━━━━━━━━━━━\nTotal: ₦${totalToDisplay.toLocaleString()}\n━━━━━━━━━━━━━━━━━━━━\n\nPlease confirm to proceed. Deposit required. Thank you for choosing ${co.name || "us"}!`
+    const msg = `Hello ${q.clientName || "there"}! Here is your quote from ${co.name || "our bakery"}:\n\n${itemBlocks}${deliveryPart}${genNotePart}\n\n━━━━━━━━━━━━━━━━━━━━\nTotal: ${waCurrSym}${totalToDisplay.toLocaleString()}\n━━━━━━━━━━━━━━━━━━━━\n\nPlease confirm to proceed. Deposit required. Thank you for choosing ${co.name || "us"}!`
 
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank")
   }
@@ -5437,8 +5443,8 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
                   {overheadMethod === "pct"
                     ? "27% of cost. What the app does today. Overcharges ingredient-heavy jobs, undercharges time-heavy ones."
                     : overheadMethod === "hr"
-                      ? `${orderHours} hours × ₦${Math.round(costStack.hourlyRate).toLocaleString()}, from your shop costs ÷ 1,800 production hours a year`
-                      : `₦${Math.round(costStack.perOrderRate).toLocaleString()} per order, from your monthly overhead ÷ orders per month.`}
+                      ? `${orderHours} hours × ${currSym}${Math.round(costStack.hourlyRate).toLocaleString()}, from your shop costs ÷ 1,800 production hours a year`
+                      : `${currSym}${Math.round(costStack.perOrderRate).toLocaleString()} per order, from your monthly overhead ÷ orders per month.`}
                 </p>
               </div>
             </div>
@@ -5662,7 +5668,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
             {orderPurpose === "sale" && (
               <div style={{ marginBottom: 12 }}>
                 <label style={{ fontSize: 10, color: "var(--muted)", display: "block", marginBottom: 4, textTransform: "uppercase", letterSpacing: .8, fontWeight: 500 }}>
-                  Actual sale price (₦) — what you charge
+                  Actual sale price ({currSym}) — what you charge
                 </label>
                 <input
                   type="number"
@@ -5682,7 +5688,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
             <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginBottom: 12 }}>
               <div style={{ marginBottom: 8 }}>
                 <label style={{ fontSize: 10, color: "var(--muted)", display: "block", marginBottom: 4, textTransform: "uppercase", letterSpacing: .8, fontWeight: 500 }}>
-                  Delivery Charge (₦) — paid by client
+                  Delivery Charge ({currSym}) — paid by client
                 </label>
                 <input
                   type="number"
@@ -5748,6 +5754,29 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
                 </div>
               </div>
             )}
+
+            <div style={{ marginBottom: 12, display: "flex", justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                onClick={() => setConverterModalOpen(true)}
+                style={{
+                  background: "rgba(200,145,42,0.08)",
+                  border: "1px dashed rgba(200,145,42,0.45)",
+                  borderRadius: 6,
+                  color: "var(--gold)",
+                  cursor: "pointer",
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "4px 8px"
+                }}
+                title="Convert this quote total to USD, GBP, EUR, etc."
+              >
+                <span>💱</span> Convert Total ({currSym} → Foreign Currency)
+              </button>
+            </div>
 
             {/* SAVE BUTTON */}
             {quoteLimitCheck?.exceeded && !isEdit && (
@@ -5953,6 +5982,13 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
           </div>
         </div>
       )}
+
+      <CurrencyConverterModal
+        isOpen={converterModalOpen}
+        onClose={() => setConverterModalOpen(false)}
+        company={company}
+        initialAmount={grandTotal || (Number(salePrice) > 0 ? Number(salePrice) : suggestedPrice) || 0}
+      />
     </main>
   )
 }

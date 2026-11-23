@@ -109,16 +109,175 @@ export const isDecorationCategory = (itemOrCat, maybeName = "") => {
 
 
 
-export const fmt = n => `₦${Math.round(n || 0).toLocaleString("en")}`
-export const fmtCost = n => {
+export const CURRENCIES = [
+  { code: "NGN", symbol: "₦", name: "Nigerian Naira", country: "Nigeria", flag: "🇳🇬", rateToUSD: 1550 },
+  { code: "GBP", symbol: "£", name: "British Pound", country: "United Kingdom", flag: "🇬🇧", rateToUSD: 0.79 },
+  { code: "USD", symbol: "$", name: "US Dollar", country: "United States", flag: "🇺🇸", rateToUSD: 1.0 },
+  { code: "EUR", symbol: "€", name: "Euro", country: "European Union", flag: "🇪🇺", rateToUSD: 0.92 },
+  { code: "CAD", symbol: "CA$", name: "Canadian Dollar", country: "Canada", flag: "🇨🇦", rateToUSD: 1.38 },
+  { code: "AUD", symbol: "AU$", name: "Australian Dollar", country: "Australia", flag: "🇦🇺", rateToUSD: 1.52 },
+  { code: "GHS", symbol: "GH₵", name: "Ghanaian Cedi", country: "Ghana", flag: "🇬🇭", rateToUSD: 14.8 },
+  { code: "KES", symbol: "KSh", name: "Kenyan Shilling", country: "Kenya", flag: "🇰🇪", rateToUSD: 129.5 },
+  { code: "ZAR", symbol: "R", name: "South African Rand", country: "South Africa", flag: "🇿🇦", rateToUSD: 18.2 },
+  { code: "INR", symbol: "₹", name: "Indian Rupee", country: "India", flag: "🇮🇳", rateToUSD: 84.5 },
+  { code: "AED", symbol: "AED", name: "UAE Dirham", country: "United Arab Emirates", flag: "🇦🇪", rateToUSD: 3.67 },
+  { code: "TZS", symbol: "TSh", name: "Tanzanian Shilling", country: "Tanzania", flag: "🇹🇿", rateToUSD: 2650 },
+  { code: "UGX", symbol: "USh", name: "Ugandan Shilling", country: "Uganda", flag: "🇺🇬", rateToUSD: 3680 },
+  { code: "RWF", symbol: "FRw", name: "Rwandan Franc", country: "Rwanda", flag: "🇷🇼", rateToUSD: 1350 }
+]
+
+let activeCurrency = CURRENCIES[0]
+
+export const getAppCurrency = () => {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const savedCo = window.localStorage.getItem("ll_co")
+      if (savedCo) {
+        const parsed = JSON.parse(savedCo)
+        if (parsed.currency) {
+          const match = CURRENCIES.find(c => c.code.toUpperCase() === String(parsed.currency).toUpperCase())
+          if (match) {
+            return {
+              ...match,
+              symbol: parsed.currencySymbol || match.symbol
+            }
+          }
+          return {
+            code: String(parsed.currency).toUpperCase(),
+            symbol: parsed.currencySymbol || parsed.currency,
+            name: parsed.currencyName || parsed.currency,
+            country: "Custom",
+            flag: "🌐",
+            rateToUSD: 1.0
+          }
+        }
+      }
+      const rawCurr = window.localStorage.getItem("ll_currency")
+      if (rawCurr) {
+        const match = CURRENCIES.find(c => c.code.toUpperCase() === String(rawCurr).toUpperCase())
+        if (match) return match
+      }
+    }
+  } catch {
+    // Ignore storage parse fallback
+  }
+  return activeCurrency
+}
+
+export const setAppCurrency = (currOrCode, optionalSymbol) => {
+  let curr = null
+  if (typeof currOrCode === "string") {
+    const match = CURRENCIES.find(c => c.code.toUpperCase() === currOrCode.toUpperCase())
+    if (match) {
+      curr = { ...match }
+      if (optionalSymbol) curr.symbol = optionalSymbol
+    } else {
+      curr = {
+        code: currOrCode.toUpperCase(),
+        symbol: optionalSymbol || currOrCode,
+        name: currOrCode.toUpperCase(),
+        country: "Custom",
+        flag: "🌐",
+        rateToUSD: 1.0
+      }
+    }
+  } else if (currOrCode && typeof currOrCode === "object") {
+    curr = { ...currOrCode }
+  }
+  if (!curr) return activeCurrency
+  activeCurrency = curr
+
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem("ll_currency", curr.code)
+      const rawCo = window.localStorage.getItem("ll_co")
+      if (rawCo) {
+        try {
+          const coObj = JSON.parse(rawCo)
+          coObj.currency = curr.code
+          coObj.currencySymbol = curr.symbol
+          window.localStorage.setItem("ll_co", JSON.stringify(coObj))
+        } catch {
+          // ignore parse error
+        }
+      }
+      if (typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(new CustomEvent("ll_currency_changed", { detail: curr }))
+      }
+    }
+  } catch {
+    // ignore storage error
+  }
+  return activeCurrency
+}
+
+export const getCurrencySymbol = (override) => {
+  if (override) {
+    if (typeof override === "string") {
+      const match = CURRENCIES.find(c => c.code.toUpperCase() === override.toUpperCase() || c.symbol === override)
+      return match ? match.symbol : override
+    }
+    if (typeof override === "object" && override.symbol) return override.symbol
+  }
+  return getAppCurrency().symbol || "₦"
+}
+
+export const fmt = (n, symbolOverride) => {
+  const sym = getCurrencySymbol(symbolOverride)
+  return `${sym}${Math.round(n || 0).toLocaleString("en")}`
+}
+
+export const fmtCost = (n, symbolOverride) => {
+  const sym = getCurrencySymbol(symbolOverride)
   if (typeof n === "string") {
     n = n.replace(",", ".")
   }
   const num = Number(n) || 0
   if (num % 1 !== 0) {
-    return `₦${num.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`
+    return `${sym}${num.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`
   }
-  return fmt(num)
+  return fmt(num, symbolOverride)
+}
+
+export const convertCurrency = (amount, fromCode = "NGN", toCode = "GBP", customRate = null) => {
+  const num = Number(amount) || 0
+  if (num === 0) return 0
+  const fromClean = String(fromCode || "NGN").toUpperCase()
+  const toClean = String(toCode || "GBP").toUpperCase()
+  if (fromClean === toClean) return num
+
+  // If a custom exchange rate is provided: 1 fromCode = customRate toCode
+  if (customRate !== null && customRate !== undefined && !isNaN(Number(customRate)) && Number(customRate) > 0) {
+    return num * Number(customRate)
+  }
+
+  const fromCurr = CURRENCIES.find(c => c.code === fromClean) || { rateToUSD: 1.0 }
+  const toCurr = CURRENCIES.find(c => c.code === toClean) || { rateToUSD: 1.0 }
+
+  const inUSD = num / (fromCurr.rateToUSD || 1.0)
+  const inTo = inUSD * (toCurr.rateToUSD || 1.0)
+  return inTo
+}
+
+export const getExchangeRate = (fromCode = "NGN", toCode = "GBP") => {
+  const fromClean = String(fromCode || "NGN").toUpperCase()
+  const toClean = String(toCode || "GBP").toUpperCase()
+  if (fromClean === toClean) return 1
+  const fromCurr = CURRENCIES.find(c => c.code === fromClean) || { rateToUSD: 1.0 }
+  const toCurr = CURRENCIES.find(c => c.code === toClean) || { rateToUSD: 1.0 }
+  return (1 / (fromCurr.rateToUSD || 1.0)) * (toCurr.rateToUSD || 1.0)
+}
+
+export const formatCurrencyAmount = (n, codeOrSymbol = "NGN", decimals = null) => {
+  const sym = getCurrencySymbol(codeOrSymbol)
+  const num = Number(n) || 0
+  if (decimals !== null) {
+    return `${sym}${num.toLocaleString("en", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
+  }
+  if (num % 1 !== 0) {
+    return `${sym}${num.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  }
+  return `${sym}${Math.round(num).toLocaleString("en")}`
 }
 export const fmtQty = n => {
   if (n === "" || n === undefined || n === null) return 0

@@ -68,6 +68,7 @@ import {
 import { TokenPurchaseModal } from "./components/common/TokenPurchaseModal.jsx"
 import { PlanLimitModal } from "./components/common/PlanLimitModal.jsx"
 import { HelpAssistantModal } from "./components/common/HelpAssistantModal.jsx"
+import { CurrencyConverterModal } from "./components/common/CurrencyConverterModal.jsx"
 
 // Helper to automatically retry dynamic imports on network/chunk load failures (common during new deployments)
 const lazyRetry = (importFn) => {
@@ -352,7 +353,25 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState("company")
   const [helpModalOpen, setHelpModalOpen] = useState(false)
   const [helpTopic, setHelpTopic] = useState("calculator")
+  const [currencyModalOpen, setCurrencyModalOpen] = useState(false)
   const lastSyncedUserIdRef = useRef(null)
+
+  useEffect(() => {
+    const handleCurrencyChange = (e) => {
+      const newCurr = e.detail
+      if (newCurr) {
+        setCompany(prev => ({
+          ...prev,
+          currency: newCurr.code,
+          currencySymbol: newCurr.symbol
+        }))
+      }
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("ll_currency_changed", handleCurrencyChange)
+      return () => window.removeEventListener("ll_currency_changed", handleCurrencyChange)
+    }
+  }, [])
 
   const resolveHelpTopicForView = useCallback((currentView) => {
     if (!currentView || typeof currentView !== "string") return "calculator"
@@ -1060,6 +1079,31 @@ export default function App() {
               <Sparkles size={13} color={gold} />
               {!isMobile && <span>Need Help? Ask AI</span>}
             </button>
+            <button
+              type="button"
+              onClick={() => setCurrencyModalOpen(true)}
+              title="Change Business Currency or Convert"
+              style={{
+                background: "rgba(200,145,42,0.14)",
+                border: "1px solid rgba(200,145,42,0.4)",
+                borderRadius: 6,
+                padding: "6px 12px",
+                color: gold,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                transition: "all 0.15s"
+              }}
+              onMouseEnter={e => e.currentTarget.style.background = "rgba(200,145,42,0.22)"}
+              onMouseLeave={e => e.currentTarget.style.background = "rgba(200,145,42,0.14)"}
+            >
+              <span style={{ fontSize: 13 }}>💱</span>
+              <span>{company.currencySymbol || "₦"} {company.currency || "NGN"}</span>
+              {!isMobile && <span style={{ fontSize: 10.5, opacity: 0.8, marginLeft: 2 }}>· Convert</span>}
+            </button>
             {trialExpiryText && (
               <div style={{
                 background: "#FFF1F1",
@@ -1251,6 +1295,13 @@ export default function App() {
       initialTopic={helpTopic}
       user={currentUser}
       company={company}
+    />
+
+    <CurrencyConverterModal
+      isOpen={currencyModalOpen}
+      onClose={() => setCurrencyModalOpen(false)}
+      company={company}
+      setCompany={setCompany}
     />
   </>
 }

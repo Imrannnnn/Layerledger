@@ -16,7 +16,14 @@ import {
   calculateFillingGrams,
   calculateCoveringGrams,
   calibrateCoverageRates,
-  isDecorationCategory
+  isDecorationCategory,
+  CURRENCIES,
+  getAppCurrency,
+  setAppCurrency,
+  getCurrencySymbol,
+  getExchangeRate,
+  convertCurrency,
+  formatCurrencyAmount
 } from './helpers';
 
 jest.mock('../constants.js', () => ({
@@ -420,6 +427,91 @@ Cocoa;Dry Goods;kg;2,5;15,5;2`;
       expect(isDecorationCategory('', 'Gold topper')).toBe(true);
       expect(isDecorationCategory({ cat: '', name: 'Fresh flower' })).toBe(true);
       expect(isDecorationCategory({ cat: '', name: 'Silk ribbon' })).toBe(true);
+    });
+  });
+
+  describe('multi-currency support and conversion', () => {
+    afterEach(() => {
+      // Always reset back to default NGN currency after each test
+      setAppCurrency('NGN', '₦');
+    });
+
+    it('contains major world currencies including GBP, USD, EUR, NGN, CAD, AUD, GHS, KES, ZAR', () => {
+      expect(Array.isArray(CURRENCIES)).toBe(true);
+      const codes = CURRENCIES.map(c => c.code);
+      expect(codes).toContain('NGN');
+      expect(codes).toContain('GBP');
+      expect(codes).toContain('USD');
+      expect(codes).toContain('EUR');
+      expect(codes).toContain('CAD');
+      expect(codes).toContain('AUD');
+      expect(codes).toContain('GHS');
+      expect(codes).toContain('KES');
+      expect(codes).toContain('ZAR');
+    });
+
+    it('defaults to NGN with ₦ symbol', () => {
+      setAppCurrency('NGN');
+      const curr = getAppCurrency();
+      expect(curr.code).toBe('NGN');
+      expect(curr.symbol).toBe('₦');
+      expect(getCurrencySymbol()).toBe('₦');
+      expect(fmt(5000)).toBe('₦5,000');
+    });
+
+    it('allows changing active currency to British Pounds (£)', () => {
+      setAppCurrency('GBP', '£');
+      const curr = getAppCurrency();
+      expect(curr.code).toBe('GBP');
+      expect(curr.symbol).toBe('£');
+      expect(getCurrencySymbol()).toBe('£');
+      expect(fmt(250)).toBe('£250');
+      expect(fmtCost(12.5)).toBe('£12.50');
+    });
+
+    it('allows changing active currency to US Dollars ($)', () => {
+      setAppCurrency('USD');
+      const curr = getAppCurrency();
+      expect(curr.code).toBe('USD');
+      expect(curr.symbol).toBe('$');
+      expect(fmt(120)).toBe('$120');
+      expect(fmtCost(4.75)).toBe('$4.75');
+    });
+
+    it('resolves symbol by code or custom override', () => {
+      expect(getCurrencySymbol('EUR')).toBe('€');
+      expect(getCurrencySymbol('GBP')).toBe('£');
+      expect(getCurrencySymbol('USD')).toBe('$');
+      expect(getCurrencySymbol('GH₵')).toBe('GH₵');
+      expect(getCurrencySymbol('CAD')).toBe('CA$');
+    });
+
+    it('converts currencies using default benchmark rates', () => {
+      // NGN to USD (rate is 1550 NGN per 1 USD)
+      const usdFromNgn = convertCurrency(15500, 'NGN', 'USD');
+      expect(usdFromNgn).toBeCloseTo(10, 1);
+
+      // USD to GBP (rate is 0.79 GBP per 1 USD)
+      const gbpFromUsd = convertCurrency(100, 'USD', 'GBP');
+      expect(gbpFromUsd).toBeCloseTo(79, 1);
+
+      // Identity conversion
+      expect(convertCurrency(500, 'EUR', 'EUR')).toBe(500);
+    });
+
+    it('supports custom conversion rate override', () => {
+      // Custom rate of 1 USD = 1500 NGN
+      const converted = convertCurrency(15000, 'NGN', 'USD', 1 / 1500);
+      expect(converted).toBeCloseTo(10, 2);
+
+      const customGbp = convertCurrency(100, 'USD', 'GBP', 0.82);
+      expect(customGbp).toBe(82);
+    });
+
+    it('formats currency amounts with symbol and clean decimals', () => {
+      expect(formatCurrencyAmount(1250.5, 'USD')).toBe('$1,250.50');
+      expect(formatCurrencyAmount(500, 'GBP')).toBe('£500');
+      expect(formatCurrencyAmount(0, 'EUR')).toBe('€0');
     });
   });
 });

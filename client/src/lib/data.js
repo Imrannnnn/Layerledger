@@ -1186,7 +1186,7 @@ export const calculateOrderUsages = (o, inventory = [], recipes = []) => {
       const rec = (recipes || []).find(r => r.id === it.countedRecipeId || r.name === it.countedRecipeId);
       if (rec && rec.ing) {
         const servings = Number(it.countedServings) || 40;
-        const batchSize = Number(rec.batchSize || rec.per_batch) || 12;
+        const batchSize = Number(rec.perBatch || rec.batchSize || rec.per_batch) || 12;
         const ratio = servings / batchSize;
         rec.ing.forEach(ing => {
           addUsage(ing.iid, (Number(ing.qty) || 0) * ratio);
@@ -2043,7 +2043,9 @@ export const syncFromBackend = async () => {
         pin: curCo.pin || "1234",
         primaryColor: curCo.primaryColor || "#f6ae13",
         sidebarColor: curCo.sidebarColor || "#0a0a0a",
-        logo: curCo.logo || "/Bakewealthlogo.jpeg"
+        logo: curCo.logo || "/Bakewealthlogo.jpeg",
+        currency: curCo.currency || "NGN",
+        currencySymbol: curCo.currencySymbol || "₦"
       }
       saveMemoryAndStorageOnly("ll_co", cache["ll_co"])
 
@@ -2237,7 +2239,9 @@ export const syncFromBackend = async () => {
       pin: curCo.pin || "1234",
       primaryColor: curCo.primaryColor || "#f6ae13",
       sidebarColor: curCo.sidebarColor || "#0a0a0a",
-      logo: curCo.logo || "/Bakewealthlogo.jpeg"
+      logo: curCo.logo || "/Bakewealthlogo.jpeg",
+      currency: curCo.currency || "NGN",
+      currencySymbol: curCo.currencySymbol || "₦"
     }
     saveMemoryAndStorageOnly("ll_co", cache["ll_co"])
 
@@ -3145,7 +3149,9 @@ export const loadCompany = () => {
     pin: "1234",
     primaryColor: "#f6ae13",
     sidebarColor: "#0a0a0a",
-    logo: "/Bakewealthlogo.jpeg"
+    logo: "/Bakewealthlogo.jpeg",
+    currency: "NGN",
+    currencySymbol: "₦"
   })
 }
 export const saveCompany = async (data) => await save("ll_co", data)

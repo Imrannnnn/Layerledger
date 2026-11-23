@@ -50,8 +50,9 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
   const [layers,setLayers]=useState("1")
   const [batchCount,setBatchCount]=useState("1")
 
-  const isPastry=r.type==="pastry"
+  const isPastry=r.type==="pastry" || r.type==="made_piece"
   const isCovering=r.type==="covering" || r.type==="filling"
+  const isPortions=r.type==="portions" || r.type==="portion" || r.type==="slab"
   const [dismissPrompt, setDismissPrompt] = useState(false)
 
   // Calibration-based geometric scaling (No multiplier table, no 14-inch ceiling)
@@ -62,7 +63,7 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
   const numSize = parseFloat(size) || 6
   const curArea = planArea(shape, numSize, shape === "rect" || shape === "sheet" ? numSize * 1.5 : 0)
   const areaRatio = refArea > 0 ? (curArea / refArea) : 1
-  const factor = isPastry ? +batchCount : isCovering ? 1 : areaRatio * (+layers || 1)
+  const factor = (isPastry || isPortions) ? +batchCount : isCovering ? 1 : areaRatio * (+layers || 1)
   const cleanNote=(r.notes||"").replace(/\s*—\s*quantities for 1 layer/gi,"").replace(/\s*-\s*quantities for 1 layer/gi,"").trim()
 
   const batchCostTotal=r.ing.reduce((s,ing)=>{const it=inventory.find(x=>x.id===ing.iid);return s+(it?it.cost*ing.qty:0)},0)
@@ -75,7 +76,21 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
           <div style={{fontWeight:600,fontSize:15}}>{r.name}</div>
           {isCovering&&<span style={{fontSize:10,background:"#E8EFFC",color:"#2355A0",padding:"2px 7px",borderRadius:20,fontWeight:500}}>Covering · {[r.canFill !== false && r.canFill !== null ? "Fill" : null, r.canCrumb !== false && r.canCrumb !== null ? "Crumb" : null, r.canFinish !== false && r.canFinish !== null ? "Finish" : null].filter(Boolean).join(" | ") || "General"}</span>}
           {isPastry&&<span style={{fontSize:10,background:"#FAEEDA",color:"#8C5E00",padding:"2px 7px",borderRadius:20,fontWeight:500}}>Made by piece · {r.perBatch || r.batchSize || "?"} {r.sellMode === "weight" ? "g" : "pcs"}/batch</span>}
-          {!isCovering&&!isPastry&&(() => {
+          {isPortions&&(() => {
+            const portionsCount = parseFloat(r.perBatch || r.batchSize) || 40
+            const costPerPortion = portionsCount > 0 ? batchCostTotal / portionsCount : 0
+            return (
+              <>
+                <span style={{fontSize:10,background:"#FFF9EE",color:"var(--gold)",border:"1px solid var(--border)",padding:"2px 7px",borderRadius:20,fontWeight:600}}>
+                  Total Batch: {fmt(batchCostTotal)} · {fmt(costPerPortion)}/portion
+                </span>
+                <span style={{fontSize:10,background:"#E8F5EE",color:"#1E6B37",border:"1px solid var(--border)",padding:"2px 7px",borderRadius:20,fontWeight:600}}>
+                  Portions · {portionsCount} portions/batch
+                </span>
+              </>
+            )
+          })()}
+          {!isCovering&&!isPastry&&!isPortions&&(() => {
             const calG = Number(r.calGrams ?? r.cal_grams) || 0
             const calSh = r.calShape || r.cal_shape || "round"
             const calA = Number(r.calDimA ?? r.cal_dim_a) || 6
@@ -170,11 +185,13 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
         <div>
           <div style={{fontSize:10.5,color:"var(--muted)",textTransform:"uppercase",letterSpacing:0.8,marginBottom:10}}>
             {isPastry
-              ?`Ingredients — ${batchCount} batch${+batchCount>1?"es":""} (${(+batchCount*(r.batchSize||0))} pieces)`
+              ?`Ingredients — ${batchCount} batch${+batchCount>1?"es":""} (${(+batchCount*(r.batchSize||r.perBatch||0))} pieces)`
+              :isPortions
+              ?`Ingredients — ${batchCount} batch${+batchCount>1?"es":""} (${(+batchCount*(r.perBatch||r.batchSize||40))} portions)`
               :isCovering
               ?`Ingredients — 1 full batch`
               :`Ingredients — ${size}" · ${shape} · ${layers} layer${+layers>1?"s":""}`}
-            {!isPastry&&!isCovering&&<span style={{color:"var(--gold)",marginLeft:6}}>(×{factor.toFixed(2)} scaled via geometry)</span>}
+            {!isPastry&&!isCovering&&!isPortions&&<span style={{color:"var(--gold)",marginLeft:6}}>(×{factor.toFixed(2)} scaled via geometry)</span>}
           </div>
           <table style={{width:"100%",borderCollapse:"collapse"}}>
             <thead><tr>
@@ -184,7 +201,7 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
               {r.ing.map(ing=>{
                 const it=inventory.find(x=>x.id===ing.iid)
                 if(!it)return null
-                const scaleFactor=isPastry?+batchCount:isCovering?1:factor
+                const scaleFactor=(isPastry || isPortions)?+batchCount:isCovering?1:factor
                 const rawQty=ing.qty*scaleFactor
                 const scaledQty=parseFloat(rawQty.toFixed(3))
                 const lineCost=it.cost*rawQty
@@ -199,9 +216,9 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
             <tfoot>
               <tr>
                 <td colSpan={3} style={{textAlign:"right",fontSize:12,color:"var(--muted)",paddingTop:8,borderTop:"1px solid var(--border)"}}>Total ingredient cost</td>
-                <td style={{textAlign:"right",fontWeight:700,color:"var(--gold)",fontSize:16,paddingTop:8,borderTop:"1px solid var(--border)"}}>{fmt(batchCostTotal*(isPastry?+batchCount:isCovering?1:factor))}</td>
+                <td style={{textAlign:"right",fontWeight:700,color:"var(--gold)",fontSize:16,paddingTop:8,borderTop:"1px solid var(--border)"}}>{fmt(batchCostTotal*((isPastry || isPortions)?+batchCount:isCovering?1:factor))}</td>
               </tr>
-              {!isPastry&&!isCovering&&(
+              {!isPastry&&!isCovering&&!isPortions&&(
                 <>
                   <tr>
                     <td colSpan={3} style={{textAlign:"right",fontSize:12,color:"var(--muted)",paddingTop:6}}>Base batch total</td>
@@ -217,6 +234,10 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
                 <td colSpan={3} style={{textAlign:"right",fontSize:12,color:"var(--muted)",paddingTop:4}}>Cost per piece</td>
                 <td style={{textAlign:"right",fontWeight:600,color:"var(--gold)",fontSize:14,paddingTop:4}}>{fmt(costPerPiece)}</td>
               </tr>}
+              {isPortions&&(r.perBatch>0 || r.batchSize>0)&&<tr>
+                <td colSpan={3} style={{textAlign:"right",fontSize:12,color:"var(--muted)",paddingTop:4}}>Cost per portion</td>
+                <td style={{textAlign:"right",fontWeight:600,color:"var(--gold)",fontSize:14,paddingTop:4}}>{fmt(batchCostTotal / (parseFloat(r.perBatch || r.batchSize) || 40))}</td>
+              </tr>}
             </tfoot>
           </table>
           <div style={{marginTop:10,fontSize:11.5,color:"var(--muted)",background:"#F5F0E4",borderRadius:7,padding:"7px 10px"}}>
@@ -229,11 +250,11 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
           <div style={{fontSize:10.5,color:"var(--muted)",textTransform:"uppercase",letterSpacing:0.8,marginBottom:10}}>Recipe calculator</div>
           <div style={{background:"#F5F0E4",borderRadius:10,padding:14,display:"flex",flexDirection:"column",gap:10}}>
 
-            {isPastry?<>
+            {(isPastry || isPortions)?<>
               <div>
                 <label style={{fontSize:10.5,color:"var(--muted)",display:"block",marginBottom:4,textTransform:"uppercase",letterSpacing:0.8,fontWeight:500}}>Number of batches</label>
                 <select value={batchCount} onChange={e=>setBatchCount(e.target.value)} style={{width:"100%",padding:"7px 10px",borderRadius:8,border:"1px solid var(--border)",background:"var(--panel)",color:"var(--text)",fontSize:13}}>
-                  {["1","2","3","4","5","6","7","8","9","10"].map(n=><option key={n} value={n}>{n} batch{+n>1?"es":""} ({+n*(r.batchSize||0)} pcs)</option>)}
+                  {["1","2","3","4","5","6","7","8","9","10"].map(n=><option key={n} value={n}>{n} batch{+n>1?"es":""} ({+n*(r.perBatch||r.batchSize||(isPortions?40:0))} {isPortions?"portions":"pcs"})</option>)}
                 </select>
               </div>
               <div style={{background:"var(--panel)",border:"1px solid var(--border)",borderRadius:8,padding:"10px 12px"}}>
@@ -241,9 +262,9 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
                   <span style={{fontSize:12,color:"var(--muted)"}}>Batch cost</span>
                   <span style={{fontSize:18,fontWeight:700,color:"var(--gold)"}}>{fmt(batchCostTotal*+batchCount)}</span>
                 </div>
-                {r.batchSize>0&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
-                  <span style={{fontSize:12,color:"var(--muted)"}}>Per piece</span>
-                  <span style={{fontSize:14,fontWeight:600,color:"var(--gold)"}}>{fmt(costPerPiece)}</span>
+                {(r.batchSize>0 || r.perBatch>0)&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}>
+                  <span style={{fontSize:12,color:"var(--muted)"}}>{isPortions ? "Per portion" : "Per piece"}</span>
+                  <span style={{fontSize:14,fontWeight:600,color:"var(--gold)"}}>{fmt(batchCostTotal / (parseFloat(r.perBatch || r.batchSize) || (isPortions ? 40 : 1)))}</span>
                 </div>}
               </div>
             </>:isCovering?<>
@@ -2246,16 +2267,27 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
 
   const [recipePage, setRecipePage] = useState(1)
   const [recipePageSize, setRecipePageSize] = useState(10)
+  const [recipeFilter, setRecipeFilter] = useState("all") // "all" | "cake_layer" | "covering" | "pastry" | "portions"
 
   useEffect(() => {
     setRecipePage(1)
-  }, [searchQuery])
+  }, [searchQuery, recipeFilter])
 
   const filteredRecipes = useMemo(() => {
-    if (!searchQuery.trim()) return recipes
+    let list = recipes
+    if (recipeFilter === "cake_layer" || recipeFilter === "layer") {
+      list = list.filter(r => !r.type || r.type === "layer" || r.type === "cake_layer" || r.type === "cake" || r.type === "sponge" || r.type === "batter")
+    } else if (recipeFilter === "covering") {
+      list = list.filter(r => r.type === "covering" || r.type === "filling")
+    } else if (recipeFilter === "pastry") {
+      list = list.filter(r => r.type === "pastry" || r.type === "made_piece")
+    } else if (recipeFilter === "portions") {
+      list = list.filter(r => r.type === "portions" || r.type === "portion" || r.type === "slab")
+    }
+    if (!searchQuery.trim()) return list
     const q = searchQuery.toLowerCase()
-    return recipes.filter(r => (r.name || "").toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q))
-  }, [recipes, searchQuery])
+    return list.filter(r => (r.name || "").toLowerCase().includes(q) || (r.notes || "").toLowerCase().includes(q))
+  }, [recipes, recipeFilter, searchQuery])
 
   const paginatedRecipes = useMemo(() => {
     if (recipePageSize === "all") return filteredRecipes
@@ -2267,7 +2299,6 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
 
   // ── Recipes ──
   const isSavingRecipeRef = useRef(false)
-  const [recipeFilter, setRecipeFilter] = useState("all") // "all" | "cake_layer" | "covering" | "pastry"
 
   const openRecipe = (r) => {
     setRecipeModalError(null)
@@ -2292,7 +2323,7 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
         densityGPerCm3: r.densityGPerCm3 !== undefined ? r.densityGPerCm3 : (r.density_g_per_cm3 !== undefined ? r.density_g_per_cm3 : (r.name?.toLowerCase().includes("ganache") ? 1.10 : r.name?.toLowerCase().includes("fondant") ? 1.35 : r.name?.toLowerCase().includes("whipped") ? 0.45 : 0.90)),
         wastePct: r.wastePct !== undefined ? r.wastePct : (r.waste_pct !== undefined ? r.waste_pct : 10),
         sellMode: r.sellMode || r.sell_mode || "piece",
-        perBatch: r.perBatch !== undefined ? r.perBatch : (r.per_batch !== undefined ? r.per_batch : (r.batchSize || 30)),
+        perBatch: r.perBatch !== undefined ? r.perBatch : (r.per_batch !== undefined ? r.per_batch : (r.batchSize || (r.type === "portions" ? 40 : 30))),
         breakagePct: r.breakagePct !== undefined ? r.breakagePct : (r.breakage_pct !== undefined ? r.breakage_pct : 5),
         is_calibrated: r.is_calibrated !== undefined ? r.is_calibrated : (r.isCalibrated !== undefined ? r.isCalibrated : false)
       })
@@ -2358,7 +2389,12 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
 
     // Auto-calculate density for cake layers if calibration values entered
     const payload = { ...recipeModal }
-    const isCakeLayer = !payload.type || ["layer", "cake_layer", "cake", "sponge", "batter"].includes(String(payload.type).toLowerCase()) || !!(payload.calGrams || payload.cal_grams)
+    if (payload.type === "portions" || payload.type === "pastry") {
+      const pb = parseFloat(payload.perBatch) || parseFloat(payload.batchSize) || (payload.type === "portions" ? 40 : 30)
+      payload.perBatch = pb
+      payload.batchSize = pb
+    }
+    const isCakeLayer = payload.type === "layer" || payload.type === "cake_layer" || (!payload.type && !!(payload.calGrams || payload.cal_grams))
     if (isCakeLayer) {
       const g = Number(payload.calGrams ?? payload.cal_grams) || 0
       const sh = payload.calShape || payload.cal_shape || "round"
@@ -2448,7 +2484,7 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
         notes: r.notes || "",
         type: r.type || "layer",
         batchWeight: r.batchWeight,
-        batchSize: r.batchSize,
+        batchSize: r.batchSize ?? r.perBatch ?? r.per_batch ?? (r.type === "portions" ? 40 : 30),
         application: r.application,
         calShape: r.calShape || r.cal_shape || "round",
         calDimA: r.calDimA ?? r.cal_dim_a,
@@ -2466,7 +2502,7 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
         densityGPerCm3: r.densityGPerCm3 ?? r.density_g_per_cm3,
         wastePct: r.wastePct ?? r.waste_pct,
         sellMode: r.sellMode ?? r.sell_mode,
-        perBatch: r.perBatch ?? r.per_batch,
+        perBatch: r.perBatch ?? r.per_batch ?? r.batchSize ?? (r.type === "portions" ? 40 : 30),
         breakagePct: r.breakagePct ?? r.breakage_pct,
         isCalibrated: r.isCalibrated ?? r.is_calibrated,
         ing: r.ing ? r.ing.map(i => ({ ...i })) : []
@@ -2534,9 +2570,38 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
       <div style={{marginBottom:12,padding:"10px 14px",background:"#FFF9EE",borderRadius:8,border:"1px solid var(--gold)",fontSize:13,lineHeight:1.7}}>
         Each recipe is for <strong>1 layer</strong> of that flavour. When you log a production, select the recipe and enter the number of layers — the app multiplies automatically.
       </div>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
-        <span style={{fontSize:13,color:"var(--muted)"}}>{filteredRecipes.length} recipes {searchQuery ? "(filtered)" : "total"} · click any card to expand</span>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,flexWrap:"wrap",gap:8}}>
+        <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+          {[
+            { id: "all", label: `All (${recipes.length})` },
+            { id: "cake_layer", label: `Cake layers (${recipes.filter(r => !r.type || r.type === "layer" || r.type === "cake_layer" || r.type === "cake" || r.type === "sponge" || r.type === "batter").length})` },
+            { id: "covering", label: `Covering & Filling (${recipes.filter(r => r.type === "covering" || r.type === "filling").length})` },
+            { id: "pastry", label: `Made by piece (${recipes.filter(r => r.type === "pastry" || r.type === "made_piece").length})` },
+            { id: "portions", label: `Portions (${recipes.filter(r => r.type === "portions" || r.type === "portion" || r.type === "slab").length})` },
+          ].map(f => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setRecipeFilter(f.id)}
+              style={{
+                padding: "4px 10px",
+                borderRadius: 20,
+                fontSize: 12,
+                fontWeight: recipeFilter === f.id ? 600 : 400,
+                border: recipeFilter === f.id ? "1.5px solid var(--gold)" : "1px solid var(--border)",
+                background: recipeFilter === f.id ? "#FFF9EE" : "var(--panel)",
+                color: recipeFilter === f.id ? "var(--gold)" : "var(--text)",
+                cursor: "pointer"
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
         {isOwner&&<Btn small onClick={()=>openRecipe(null)}>+ New Recipe</Btn>}
+      </div>
+      <div style={{fontSize:13,color:"var(--muted)",marginBottom:12}}>
+        {filteredRecipes.length} recipes {searchQuery || recipeFilter !== "all" ? "(filtered)" : "total"} · click any card to expand
       </div>
       {filteredRecipes.length === 0 ? (
         <Card style={{ padding: 24, textAlign: "center", color: "var(--muted)", marginBottom: 12 }}>
@@ -2572,8 +2637,13 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
         <Inp label="Recipe Name * (e.g. Vanilla Cake, Buttercream)" value={recipeModal.name} onChange={v=>{ setRecipeModal(r=>({...r,name:v})); setRecipeModalError(null); }}/>
         <div style={{marginBottom:11}}>
           <label style={{fontSize:10.5,color:"var(--muted)",display:"block",marginBottom:5,textTransform:"uppercase",letterSpacing:.8,fontWeight:500}}>Recipe type *</label>
-          <div style={{display:"flex",gap:8}}>
-            {[{v:"layer",l:"Cake layer",sub:"Vanilla, Red Velvet, Chocolate etc."},{v:"covering",l:"Covering / Filling",sub:"Buttercream, Fondant, Ganache etc."},{v:"pastry",l:"Made by the piece",sub:"Sugar roses, flowers, donuts, tarts etc."}].map(t=><div key={t.v} onClick={()=>setRecipeModal(r=>({...r,type:t.v}))} style={{flex:1,padding:"10px 12px",borderRadius:8,border:`1.5px solid ${(recipeModal.type||"layer")===t.v?"var(--gold)":"var(--border)"}`,background:(recipeModal.type||"layer")===t.v?"#FFF9EE":"var(--panel)",cursor:"pointer"}}>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(130px, 1fr))",gap:8}}>
+            {[
+              {v:"layer",l:"Cake layer",sub:"Vanilla, Red Velvet, Chocolate etc."},
+              {v:"covering",l:"Covering / Filling",sub:"Buttercream, Fondant, Ganache etc."},
+              {v:"pastry",l:"Made by the piece",sub:"Sugar roses, flowers, donuts, tarts etc."},
+              {v:"portions",l:"Portions",sub:"Brownies, traybakes, dessert cups, slabs etc."}
+            ].map(t=><div key={t.v} onClick={()=>setRecipeModal(r=>({...r,type:t.v}))} style={{padding:"10px 12px",borderRadius:8,border:`1.5px solid ${(recipeModal.type||"layer")===t.v?"var(--gold)":"var(--border)"}`,background:(recipeModal.type||"layer")===t.v?"#FFF9EE":"var(--panel)",cursor:"pointer"}}>
               <div style={{fontSize:13,fontWeight:500,color:(recipeModal.type||"layer")===t.v?"var(--gold)":"var(--text)"}}>{t.l}</div>
               <div style={{fontSize:11,color:"var(--muted)",marginTop:2}}>{t.sub}</div>
             </div>)}
@@ -2585,6 +2655,8 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
             ?<span>Enter quantities for <strong>one single layer</strong>. The app uses the calibration card below to scale batter for any cake size.</span>
             :(recipeModal.type||"layer")==="covering"
             ?<span>Enter quantities for <strong>one full batch</strong>. Declare which jobs this recipe can perform on the cake.</span>
+            :(recipeModal.type||"layer")==="portions"
+            ?<span>Enter quantities for <strong>one full batch / tray</strong>. Declare how many portions or servings this recipe yields.</span>
             :<span>Enter quantities for <strong>one full batch</strong>. Declare pieces or weight per batch.</span>}
         </div>
         {((recipeModal.type||"layer")==="layer" || recipeModal.type==="cake_layer") && (
@@ -2593,11 +2665,14 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
         {(recipeModal.type==="covering" || recipeModal.type==="filling") && (
           <CoveringCalibrationCard recipeModal={recipeModal} setRecipeModal={setRecipeModal} />
         )}
-        {recipeModal.type==="pastry" && (
+        {(recipeModal.type==="pastry" || recipeModal.type==="made_piece") && (
           <PastrySettingsCard recipeModal={recipeModal} setRecipeModal={setRecipeModal} />
         )}
+        {(recipeModal.type==="portions" || recipeModal.type==="portion" || recipeModal.type==="slab") && (
+          <PortionsSettingsCard recipeModal={recipeModal} setRecipeModal={setRecipeModal} />
+        )}
         <div style={{fontWeight:600,fontSize:13,marginBottom:8}}>
-          {recipeModal.type==="pastry"?"Ingredients (per batch)":recipeModal.type==="covering"?"Ingredients (per batch)":"Ingredients (per 1 layer)"}
+          {recipeModal.type==="pastry"||recipeModal.type==="made_piece"?"Ingredients (per batch)":recipeModal.type==="portions"||recipeModal.type==="portion"||recipeModal.type==="slab"?"Ingredients (per batch / tray)":recipeModal.type==="covering"?"Ingredients (per batch)":"Ingredients (per 1 layer)"}
         </div>
         {recipeModal.ing.map((ing,idx)=>{
           const hasRowError = recipeModalError && (recipeModalError.fieldIndex === idx || (recipeModalError.field?.includes('ingredients') && (!ing.qty || parseFloat(ing.qty) <= 0)))
@@ -2624,9 +2699,12 @@ export function MasterList({inventory,setInventory,recipes,setRecipes,production
           <Btn small variant="outline" onClick={() => setShowRecipeScan(true)} style={{display:"inline-flex",alignItems:"center",gap:5}}><Camera size={13}/> Scan Recipe (AI)</Btn>
         </div>
         {recipeModal.ing.length>0&&<div style={{marginTop:10,padding:"8px 12px",background:"#F5F0E4",borderRadius:7,fontSize:13}}>
-          {recipeModal.type==="pastry"
+          {recipeModal.type==="pastry"||recipeModal.type==="made_piece"
             ?<>Batch cost: <strong style={{color:"var(--gold)"}}>{fmt(recipeCost(recipeModal,inventory))}</strong>
-              {recipeModal.batchSize>0&&<span style={{marginLeft:8,color:"var(--muted)"}}>· Cost per piece: <strong style={{color:"var(--gold)"}}>{fmt(recipeCost(recipeModal,inventory)/(recipeModal.batchSize))}</strong></span>}</>
+              {(recipeModal.perBatch>0||recipeModal.batchSize>0)&&<span style={{marginLeft:8,color:"var(--muted)"}}>· Cost per piece: <strong style={{color:"var(--gold)"}}>{fmt(recipeCost(recipeModal,inventory)/(recipeModal.perBatch||recipeModal.batchSize))}</strong></span>}</>
+            :recipeModal.type==="portions"||recipeModal.type==="portion"||recipeModal.type==="slab"
+            ?<>Batch cost: <strong style={{color:"var(--gold)"}}>{fmt(recipeCost(recipeModal,inventory))}</strong>
+              {(recipeModal.perBatch>0||recipeModal.batchSize>0)&&<span style={{marginLeft:8,color:"var(--muted)"}}>· Cost per portion: <strong style={{color:"var(--gold)"}}>{fmt(recipeCost(recipeModal,inventory)/(recipeModal.perBatch||recipeModal.batchSize))}</strong></span>}</>
             :recipeModal.type==="covering"
             ?<>Cost per batch: <strong style={{color:"var(--gold)"}}>{fmt(recipeCost(recipeModal,inventory))}</strong></>
             :<>
@@ -3595,8 +3673,11 @@ export function PastrySettingsCard({ recipeModal, setRecipeModal }) {
             type="number"
             step="1"
             min="1"
-            value={perBatch}
-            onChange={e => setRecipeModal(r => ({ ...r, perBatch: parseFloat(e.target.value) || 0, batchSize: parseFloat(e.target.value) || 0 }))}
+            value={perBatch === 0 ? "" : perBatch}
+            onChange={e => {
+              const val = e.target.value === "" ? 0 : parseFloat(e.target.value) || 0
+              setRecipeModal(r => ({ ...r, perBatch: val, batchSize: val }))
+            }}
             style={{ ...iSt, padding: "5px 8px", fontSize: 12 }}
           />
         </div>
@@ -3606,8 +3687,66 @@ export function PastrySettingsCard({ recipeModal, setRecipeModal }) {
             type="number"
             step="1"
             min="0"
-            value={breakagePct}
-            onChange={e => setRecipeModal(r => ({ ...r, breakagePct: parseFloat(e.target.value) || 0 }))}
+            value={breakagePct === 0 ? "" : breakagePct}
+            onChange={e => {
+              const val = e.target.value === "" ? 0 : parseFloat(e.target.value) || 0
+              setRecipeModal(r => ({ ...r, breakagePct: val }))
+            }}
+            style={{ ...iSt, padding: "5px 8px", fontSize: 12 }}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function PortionsSettingsCard({ recipeModal, setRecipeModal }) {
+  const perBatch = recipeModal.perBatch !== undefined && recipeModal.perBatch !== null
+    ? recipeModal.perBatch
+    : (recipeModal.batchSize !== undefined && recipeModal.batchSize !== null ? recipeModal.batchSize : 40)
+  const breakagePct = recipeModal.breakagePct !== undefined ? recipeModal.breakagePct : 5
+
+  return (
+    <div style={{ marginTop: 12, marginBottom: 14, background: "#FDFAF4", border: "1.5px solid var(--gold)", borderRadius: 10, padding: 14 }}>
+      <div style={{ fontWeight: 600, fontSize: 13, color: "var(--text)", marginBottom: 8 }}>
+        Portions & Yield Settings
+      </div>
+      <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "0 0 12px", lineHeight: 1.5 }}>
+        For items priced and sold by individual portions, slices, or cups (e.g. brownies, traybakes, dessert cups, slab portions).
+      </p>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 8 }}>
+        <div>
+          <label style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", display: "block", marginBottom: 4, fontWeight: 600 }}>
+            Portions a batch makes (yield)
+          </label>
+          <input
+            type="number"
+            step="1"
+            min="1"
+            value={perBatch === 0 ? "" : perBatch}
+            onChange={e => {
+              const val = e.target.value === "" ? 0 : parseFloat(e.target.value) || 0
+              setRecipeModal(r => ({ ...r, perBatch: val, batchSize: val }))
+            }}
+            placeholder="e.g. 40"
+            style={{ ...iSt, padding: "5px 8px", fontSize: 12 }}
+          />
+        </div>
+        <div>
+          <label style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", display: "block", marginBottom: 4, fontWeight: 600 }}>
+            Waste / Trimming allowance %
+          </label>
+          <input
+            type="number"
+            step="1"
+            min="0"
+            value={breakagePct === 0 ? "" : breakagePct}
+            onChange={e => {
+              const val = e.target.value === "" ? 0 : parseFloat(e.target.value) || 0
+              setRecipeModal(r => ({ ...r, breakagePct: val }))
+            }}
+            placeholder="e.g. 5"
             style={{ ...iSt, padding: "5px 8px", fontSize: 12 }}
           />
         </div>

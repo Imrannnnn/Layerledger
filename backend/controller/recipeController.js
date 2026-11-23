@@ -11,7 +11,8 @@ function normalizeRecipeType(rawType) {
     const lower = String(rawType).toLowerCase().trim();
     if (lower === 'layer' || lower === 'cake_layer' || lower === 'cake') return 'cake_layer';
     if (lower === 'covering' || lower === 'frosting' || lower === 'filling') return 'covering';
-    if (lower === 'pastry' || lower === 'dessert') return 'pastry';
+    if (lower === 'pastry' || lower === 'dessert' || lower === 'made_piece') return 'pastry';
+    if (lower === 'portions' || lower === 'portion' || lower === 'slab') return 'portions';
     return lower;
 }
 

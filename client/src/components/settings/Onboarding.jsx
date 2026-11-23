@@ -10,7 +10,7 @@
 import React, { useState, useRef } from "react"
 import { Btn, iSt, Inp, Sel, Card, Badge, Modal, Alert } from "../common/ui.jsx"
 import { saveCompany, saveSetting, saveInventory, saveRecipes, saveLocal, loadLocal, saveOpeningStock, refundScanCredits } from "../../lib/data.js"
-import { uid, fmt, fmtCost, parseCSV, formatApiError, callClaude, compressImage, extractAndRepairJson, convertToGrams, parseExcelOrSpreadsheet } from "../../lib/helpers.js"
+import { uid, fmt, fmtCost, parseCSV, formatApiError, callClaude, compressImage, extractAndRepairJson, convertToGrams, parseExcelOrSpreadsheet, CURRENCIES, setAppCurrency } from "../../lib/helpers.js"
 import { AlertTriangle, Check, FileSpreadsheet, PenLine, Lock, Calculator, BookOpen, Receipt, Search, X, Camera, Sparkles, UploadCloud, FileText, RefreshCw, Upload, Image as ImageIcon } from "lucide-react"
 
 export function Onboarding({ gold, company, setCompany, inventory, setInventory, recipes, setRecipes, settings, setSettings, onComplete, onSkip, onBack, setView }) {
@@ -1542,6 +1542,33 @@ Return ONLY valid JSON in this exact structure with no markdown code fences or c
             <Inp label="Address" value={company.address} onChange={v => co("address", v)} placeholder="e.g. Abuja, Nigeria" />
             <Inp label="Phone Number" value={company.phone} onChange={v => co("phone", v)} placeholder="e.g. +234 80 1234 5678" />
             <Inp label="Email Address" value={company.email} onChange={v => co("email", v)} placeholder="e.g. contact@mybakery.com" />
+
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ fontSize: 10.5, color: "var(--muted)", display: "block", marginBottom: 5, textTransform: "uppercase", letterSpacing: 0.8, fontWeight: 600 }}>
+                Operating Currency *
+              </label>
+              <select
+                value={company.currency || "NGN"}
+                onChange={e => {
+                  const selected = CURRENCIES.find(c => c.code === e.target.value)
+                  if (selected) {
+                    co("currency", selected.code)
+                    co("currencySymbol", selected.symbol)
+                    setAppCurrency(selected.code, selected.symbol)
+                  }
+                }}
+                style={{ ...iSt, width: "100%", padding: "8px 10px", fontSize: 13 }}
+              >
+                {CURRENCIES.map(c => (
+                  <option key={c.code} value={c.code}>
+                    {c.flag} {c.code} ({c.symbol}) — {c.name}
+                  </option>
+                ))}
+              </select>
+              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
+                All recipe costing, client quotes, and reports will use this currency. (You can switch currencies anytime in Settings).
+              </div>
+            </div>
 
 
             <div style={{ marginTop: 24, display: "flex", justifyContent: "space-between", alignItems: "center" }}>

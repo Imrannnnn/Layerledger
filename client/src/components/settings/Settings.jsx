@@ -15,6 +15,7 @@ import { PLRow } from "../../lib/costing.jsx"
 import { Check, AlertTriangle, Calculator, Lock, Unlock, Save, Trash2, Pencil, FileSpreadsheet, Lightbulb, Key, Download, Upload, Coins, Sparkles } from "lucide-react"
 import { OpeningStock } from "../inventory/OpeningStock.jsx"
 import { TokenUsageSection } from "./TokenUsageSection.jsx"
+import { CurrencyConverterCard } from "../common/CurrencyConverterModal.jsx"
 import { getPanLibrary, savePanLibrary, DEFAULT_PAN_LIBRARY, deriveOverheadRates, DEFAULT_RECURRING_COSTS, calculateProductionOverhead } from "../../lib/cakeGeometry.js"
 
 // ═══════════════════════════════════════════════════════════
@@ -903,6 +904,16 @@ export function Settings({ company, setCompany, settings, setSettings, users, se
           <div><label style={{ fontSize: 10.5, color: "var(--muted)", display: "block", marginBottom: 4, textTransform: "uppercase", letterSpacing: 0.8 }}>Sidebar Color</label><div style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="color" value={company.sidebarColor || "var(--sidebar)"} onChange={e => co("sidebarColor", e.target.value)} style={{ width: 38, height: 34, borderRadius: 6, border: "1px solid var(--border)", cursor: "pointer", padding: 2 }} /><span style={{ fontSize: 12, color: "var(--muted)" }}>{company.sidebarColor}</span></div></div>
         </div>
       </Card>
+
+      <CurrencyConverterCard
+        company={company}
+        setCompany={setCompany}
+        onCurrencyChanged={(code, symbol) => {
+          co("currency", code)
+          co("currencySymbol", symbol)
+        }}
+      />
+
       <Card style={{ marginTop: 14 }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 15, fontWeight: 600, marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
           <Key size={15} /> AI Features
@@ -929,6 +940,7 @@ export function Settings({ company, setCompany, settings, setSettings, users, se
           </Btn>
         </div>
       </Card>
+
       <Card style={{ marginTop: 14 }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Invoice Template</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>Choose a layout for your client invoices and quotes. All templates use your brand colour and logo.</div>
@@ -945,6 +957,7 @@ export function Settings({ company, setCompany, settings, setSettings, users, se
           </div>)}
         </div>
       </Card>
+
       <Card style={{ marginTop: 14 }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Invoice Footer Note</div>
         <textarea value={company.invoiceFooter || ""} onChange={e => co("invoiceFooter", e.target.value)} placeholder="e.g. Thank you for choosing our bakery!" style={{ ...iSt, minHeight: 70, resize: "vertical" }} />
