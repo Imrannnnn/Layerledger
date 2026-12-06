@@ -8,11 +8,13 @@ const mockPrisma = {
     },
     payment: {
         findMany: jest.fn(),
-        count: jest.fn()
+        count: jest.fn(),
+        groupBy: jest.fn()
     },
     tokenTransaction: {
         findMany: jest.fn(),
-        create: jest.fn()
+        create: jest.fn(),
+        aggregate: jest.fn()
     },
     $transaction: jest.fn()
 };
@@ -167,9 +169,14 @@ describe('Super Admin Controller Tests', () => {
                 }
             ]);
 
-            mockPrisma.tokenTransaction.findMany.mockResolvedValueOnce([
-                { amount: 50 }
-            ]);
+            mockPrisma.payment.groupBy
+                .mockResolvedValueOnce([{ resourceType: 'subscription_plan', _sum: { amount: 1000000 } }]) // all-time
+                .mockResolvedValueOnce([{ resourceType: 'subscription_plan', _sum: { amount: 1000000 } }]) // this month
+                .mockResolvedValueOnce([{ tenantId: 'tenant-1' }]); // distinct paying tenants
+
+            mockPrisma.tokenTransaction.aggregate.mockResolvedValueOnce({
+                _sum: { amount: 50 }
+            });
 
             await getDashboardStats(req, res, next);
 
