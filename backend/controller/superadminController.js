@@ -47,47 +47,73 @@ const superadminLogin = asyncHandler(async (req, res) => {
  * @access  Private (Super Admin Only)
  */
 const getDashboardStats = asyncHandler(async (req, res) => {
-  // 1. Total Tenants
-  const totalTenants = await prisma.tenant.count()
-
   const now = new Date()
   const firstOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1)
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
-  // Tenants registered this month
-  const tenantsThisMonth = await prisma.tenant.count({
-    where: { createdAt: { gte: firstOfCurrentMonth } }
-  })
-
-  // Active tenants in the last 30 days (updated within 30 days)
-  const activeTenants30Days = await prisma.tenant.count({
-    where: { updatedAt: { gte: thirtyDaysAgo } }
-  })
-
-  // 2. Fetch all tenants with users
-  const tenants = await prisma.tenant.findMany({
-    include: {
-      users: { select: { email: true, name: true, role: true } },
-      _count: {
-        select: {
-          recipes: true,
-          orders: true,
-          inventory: true,
-          expenses: true
+  // 1. Run counts, revenue aggregates, and capped lists in parallel
+  const [
+    totalTenants,
+    tenantsThisMonth,
+    activeTenants30Days,
+    paymentTotalsByType,
+    paymentMonthByType,
+    payingTenantGroups,
+    tokenAggThisMonth,
+    tenants,
+    successfulPayments
+  ] = await Promise.all([
+    prisma.tenant.count(),
+    prisma.tenant.count({ where: { createdAt: { gte: firstOfCurrentMonth } } }),
+    prisma.tenant.count({ where: { updatedAt: { gte: thirtyDaysAgo } } }),
+    prisma.payment.groupBy({
+      by: ["resourceType"],
+      where: { status: "SUCCESS" },
+      _sum: { amount: true }
+    }),
+    prisma.payment.groupBy({
+      by: ["resourceType"],
+      where: { status: "SUCCESS", createdAt: { gte: firstOfCurrentMonth } },
+      _sum: { amount: true }
+    }),
+    prisma.payment.groupBy({
+      by: ["tenantId"],
+      where: { status: "SUCCESS", tenantId: { not: null } }
+    }),
+    prisma.tokenTransaction.aggregate({
+      where: { createdAt: { gte: firstOfCurrentMonth }, amount: { gt: 0 } },
+      _sum: { amount: true }
+    }),
+    prisma.tenant.findMany({
+      include: {
+        users: { select: { email: true, name: true, role: true } },
+        _count: {
+          select: {
+            recipes: true,
+            orders: true,
+            inventory: true,
+            expenses: true
+          }
         }
-      }
-    },
-    orderBy: { createdAt: "desc" }
-  })
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1000
+    }),
+    prisma.payment.findMany({
+      where: { status: "SUCCESS" },
+      orderBy: { createdAt: "desc" },
+      take: 500
+    })
+  ])
 
-  // 3. Fetch all successful payments across the entire platform
-  const successfulPayments = await prisma.payment.findMany({
-    where: { status: "SUCCESS" },
-    orderBy: { createdAt: "desc" }
-  })
-
-  // Create an in-memory index of tenants for fast relation lookup
+  // Create O(1) lookup maps to avoid O(T * P) nested filtering
   const tenantMap = new Map(tenants.map(t => [t.id, t]))
+  const paymentsByTenant = new Map()
+  for (const p of successfulPayments) {
+    if (!p.tenantId) continue
+    if (!paymentsByTenant.has(p.tenantId)) paymentsByTenant.set(p.tenantId, [])
+    paymentsByTenant.get(p.tenantId).push(p)
+  }
 
   // Subscription breakdowns and expiry counts
   let freeCount = 0
@@ -136,31 +162,15 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     }
   })
 
-  // Revenue analytics from actual payments
-  const totalRevenueAllTime = successfulPayments.reduce((sum, p) => sum + (Number(p.amount) / 100), 0)
-  const subscriptionPayments = successfulPayments.filter(p => p.resourceType === "subscription_plan")
-  const tokenPayments = successfulPayments.filter(p => p.resourceType === "credit_pack")
+  // Revenue analytics from SQL aggregates (accurate across all-time rows without loading all rows into memory)
+  const sumByType = (rows, type) => Number(rows.find(r => r.resourceType === type)?._sum?.amount || 0) / 100
+  const subscriptionRevenueAllTime = sumByType(paymentTotalsByType, "subscription_plan")
+  const tokenRevenueAllTime = sumByType(paymentTotalsByType, "credit_pack")
+  const totalRevenueAllTime = paymentTotalsByType.reduce((sum, r) => sum + (Number(r._sum?.amount || 0) / 100), 0)
 
-  const subscriptionRevenueAllTime = subscriptionPayments.reduce((sum, p) => sum + (Number(p.amount) / 100), 0)
-  const tokenRevenueAllTime = tokenPayments.reduce((sum, p) => sum + (Number(p.amount) / 100), 0)
-
-  // Payments this month
-  const paymentsThisMonth = successfulPayments.filter(p => new Date(p.createdAt) >= firstOfCurrentMonth)
-  const subscriptionRevenueThisMonth = paymentsThisMonth
-    .filter(p => p.resourceType === "subscription_plan")
-    .reduce((sum, p) => sum + (Number(p.amount) / 100), 0)
-  const tokenRevenueThisMonth = paymentsThisMonth
-    .filter(p => p.resourceType === "credit_pack")
-    .reduce((sum, p) => sum + (Number(p.amount) / 100), 0)
-
-  // Token units sold this month
-  const tokenTransactionsThisMonth = await prisma.tokenTransaction.findMany({
-    where: {
-      createdAt: { gte: firstOfCurrentMonth },
-      amount: { gt: 0 }
-    }
-  })
-  const tokensSoldThisMonth = tokenTransactionsThisMonth.reduce((sum, tx) => sum + tx.amount, 0)
+  const subscriptionRevenueThisMonth = sumByType(paymentMonthByType, "subscription_plan")
+  const tokenRevenueThisMonth = sumByType(paymentMonthByType, "credit_pack")
+  const tokensSoldThisMonth = Number(tokenAggThisMonth?._sum?.amount || 0)
 
   // Fallbacks if token transactions were manual or payments table had records
   const calculatedTokenRevenue = tokenRevenueThisMonth > 0 ? tokenRevenueThisMonth : (tokensSoldThisMonth * 130)
@@ -170,8 +180,7 @@ const getDashboardStats = asyncHandler(async (req, res) => {
   const totalRevenueThisMonth = calculatedTokenRevenue + calculatedSubRevenue
 
   // Distinct paying tenants
-  const payingTenantIds = new Set(successfulPayments.map(p => p.tenantId).filter(Boolean))
-  const totalPayingTenants = payingTenantIds.size
+  const totalPayingTenants = payingTenantGroups.length
 
   // Format all payments with date paid and expiration dates
   const formattedPayments = successfulPayments.map(p => {
@@ -222,8 +231,8 @@ const getDashboardStats = asyncHandler(async (req, res) => {
     const planExpiresAt = t.settings?.planExpiresAt || null
     const grantedTrial = t.settings?.grantedTrial || null
 
-    // Determine tenant payment summary from successful payments
-    const tenantPayments = successfulPayments.filter(p => p.tenantId === t.id)
+    // Determine tenant payment summary via O(1) map lookup
+    const tenantPayments = paymentsByTenant.get(t.id) || []
     const latestPayment = tenantPayments[0] || null
     const latestPaymentAmount = latestPayment ? (Number(latestPayment.amount) / 100) : null
     const totalPaidAmount = tenantPayments.reduce((s, p) => s + (Number(p.amount) / 100), 0)

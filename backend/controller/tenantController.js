@@ -301,16 +301,17 @@ const getTenantBootstrap = asyncHandler(async (req, res) => {
         prisma.order.findMany({
             where: { tenantId },
             include: { client: { select: { name: true, phone: true } } },
-            orderBy: { orderDate: 'desc' }
+            orderBy: { orderDate: 'desc' },
+            take: 500
         })
     ]);
 
     const [expenses, purchases, invoices, transactions, clients] = await Promise.all([
-        prisma.expense.findMany({ where: { tenantId }, orderBy: { date: 'desc' } }),
-        prisma.purchase.findMany({ where: { tenantId }, orderBy: { date: 'desc' } }),
-        prisma.invoice.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' } }),
-        prisma.transaction.findMany({ where: { tenantId }, orderBy: { date: 'desc' } }),
-        prisma.client.findMany({ where: { tenantId }, include: { _count: { select: { orders: true } } }, orderBy: { name: 'asc' } })
+        prisma.expense.findMany({ where: { tenantId }, orderBy: { date: 'desc' }, take: 500 }),
+        prisma.purchase.findMany({ where: { tenantId }, orderBy: { date: 'desc' }, take: 500 }),
+        prisma.invoice.findMany({ where: { tenantId }, orderBy: { createdAt: 'desc' }, take: 500 }),
+        prisma.transaction.findMany({ where: { tenantId }, orderBy: { date: 'desc' }, take: 500 }),
+        prisma.client.findMany({ where: { tenantId }, include: { _count: { select: { orders: true } } }, orderBy: { name: 'asc' }, take: 1000 })
     ]);
 
 

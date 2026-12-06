@@ -59,13 +59,13 @@ const getOrders = asyncHandler(async (req, res) => {
                 totalCost: true,
                 dueDate: true,
                 notes: true,
-                metadata: true,
                 tenantId: true,
                 clientId: true,
                 createdAt: true,
                 updatedAt: true
             },
-            orderBy: { orderDate: 'desc' }
+            orderBy: { orderDate: 'desc' },
+            take: 500
         });
         return res.json(orders);
     }
@@ -79,7 +79,8 @@ const getOrders = asyncHandler(async (req, res) => {
                 select: { name: true, phone: true }
             }
         },
-        orderBy: { orderDate: 'desc' }
+        orderBy: { orderDate: 'desc' },
+        take: 500
     });
     res.json(orders);
 });

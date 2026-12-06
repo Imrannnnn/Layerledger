@@ -14,69 +14,84 @@ const { getEffectivePlan } = require('../controller/planController');
 
 class SubscriptionWatcher {
     /**
-     * Inspect all active tenants and send expiry warnings if within threshold (default 3 days)
+     * Inspect all active tenants in cursor batches and send expiry warnings if within threshold (default 3 days)
      */
     async checkExpiringSubscriptions(thresholdDays = 3) {
         try {
-            const tenants = await prisma.tenant.findMany({
-                include: {
-                    users: {
-                        where: { role: 'owner' },
-                        select: { name: true, email: true }
-                    }
-                }
-            });
-
             const now = new Date();
             const todayStr = now.toISOString().split('T')[0];
             let checkedCount = 0;
             let alertedCount = 0;
+            let cursor = undefined;
+            const batchSize = 100;
 
-            for (const tenant of tenants) {
-                const settings = tenant.settings || {};
-                const effective = getEffectivePlan(tenant);
+            while (true) {
+                const tenants = await prisma.tenant.findMany({
+                    take: batchSize,
+                    ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+                    orderBy: { id: 'asc' },
+                    select: {
+                        id: true,
+                        name: true,
+                        settings: true,
+                        users: {
+                            where: { role: 'owner' },
+                            select: { name: true, email: true }
+                        }
+                    }
+                });
 
-                // Only paid plans can expire
-                if (effective.rawPlan !== 'standard' && effective.rawPlan !== 'premium') {
-                    continue;
-                }
+                if (tenants.length === 0) break;
+                cursor = tenants[tenants.length - 1].id;
 
-                checkedCount++;
-                const daysRemaining = effective.daysRemaining;
+                for (const tenant of tenants) {
+                    const settings = tenant.settings || {};
+                    const effective = getEffectivePlan(tenant);
 
-                // Check if plan is expiring within threshold and not yet alerted today
-                if (daysRemaining !== null && daysRemaining <= thresholdDays && daysRemaining >= 0) {
-                    if (settings.lastExpiryWarningDate === todayStr) {
-                        continue; // Already notified today
+                    // Only paid plans can expire
+                    if (effective.rawPlan !== 'standard' && effective.rawPlan !== 'premium') {
+                        continue;
                     }
 
-                    const owner = tenant.users[0];
-                    if (!owner || !owner.email) continue;
+                    checkedCount++;
+                    const daysRemaining = effective.daysRemaining;
 
-                    await emailService.sendSubscriptionExpiringEmail({
-                        to: owner.email,
-                        name: owner.name,
-                        companyName: tenant.name,
-                        planName: effective.rawPlan,
-                        daysRemaining,
-                        expiresAt: effective.planExpiresAt,
-                        renewalUrl: `${emailService.getAppUrl()}/settings?tab=subscription`
-                    });
-
-                    // Update settings to remember warning was sent
-                    await prisma.tenant.update({
-                        where: { id: tenant.id },
-                        data: {
-                            settings: {
-                                ...settings,
-                                lastExpiryWarningDate: todayStr
-                            }
+                    // Check if plan is expiring within threshold and not yet alerted today
+                    if (daysRemaining !== null && daysRemaining <= thresholdDays && daysRemaining >= 0) {
+                        if (settings.lastExpiryWarningDate === todayStr) {
+                            continue; // Already notified today
                         }
-                    });
 
-                    alertedCount++;
-                    console.log(`[SubscriptionWatcher] Sent expiry notice to ${owner.email} (${tenant.name}: ${daysRemaining} days left)`);
+                        const owner = tenant.users[0];
+                        if (!owner || !owner.email) continue;
+
+                        await emailService.sendSubscriptionExpiringEmail({
+                            to: owner.email,
+                            name: owner.name,
+                            companyName: tenant.name,
+                            planName: effective.rawPlan,
+                            daysRemaining,
+                            expiresAt: effective.planExpiresAt,
+                            renewalUrl: `${emailService.getAppUrl()}/settings?tab=subscription`
+                        });
+
+                        // Update settings to remember warning was sent
+                        await prisma.tenant.update({
+                            where: { id: tenant.id },
+                            data: {
+                                settings: {
+                                    ...settings,
+                                    lastExpiryWarningDate: todayStr
+                                }
+                            }
+                        });
+
+                        alertedCount++;
+                        console.log(`[SubscriptionWatcher] Sent expiry notice to ${owner.email} (${tenant.name}: ${daysRemaining} days left)`);
+                    }
                 }
+
+                if (tenants.length < batchSize) break;
             }
 
             return { checkedCount, alertedCount };
