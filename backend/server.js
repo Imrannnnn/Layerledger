@@ -22,13 +22,14 @@ const apiLimiter = rateLimit({
     message: { message: 'Too many requests from this IP, please try again after 15 minutes' }
 });
 
-// Stricter rate limiter for auth routes
+// Stricter rate limiter for auth routes (skip successful requests to protect shared-NAT/mobile carrier IPs)
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 20, // Limit each IP to 20 auth requests per 15 minutes
+    max: process.env.NODE_ENV === 'production' ? 50 : 1000,
+    skipSuccessfulRequests: true,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { message: 'Too many login or registration attempts, please try again after 15 minutes' }
+    message: { message: 'Too many failed login or registration attempts, please try again after 15 minutes' }
 });
 
 const path = require('path')
@@ -83,7 +84,10 @@ app.use('/api/auth/', authLimiter)
 app.use(express.json({
     limit: '5mb',
     verify: (req, _res, buf) => {
-        req.rawBody = buf;
+        // Only retain rawBody buffer for webhook signature verification to avoid duplicating 5MB payloads in memory
+        if (req.originalUrl && req.originalUrl.includes('/webhook')) {
+            req.rawBody = buf;
+        }
     }
 }));
 app.use(logger)
@@ -113,8 +117,8 @@ app.use('/api/opening-stock', require('./routes/openingStockRoutes'));
 app.use('/api/migrate-legacy', require('./routes/migrationRoutes'));
 app.use('/api/accounting', require('./modules/accounting/routes/accountingRoutes'));
 
-// Health check endpoint displaying active database target
-app.get('/api/health', (_req, res) => {
+// Health check endpoint verifying live database connectivity
+app.get('/api/health', async (_req, res) => {
     const dbUrl = process.env.DATABASE_URL || '';
     let isLocal = false;
     let dbHost = 'unknown';
@@ -127,13 +131,23 @@ app.get('/api/health', (_req, res) => {
     } catch {
         isLocal = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1');
     }
-    res.json({
-        status: 'online',
-        database: isLocal ? 'local' : 'neon_cloud',
-        host: dbHost,
-        databaseName: dbName,
-        bandwidthUsage: isLocal ? '0 MB (Localhost)' : 'Active Cloud Egress'
-    });
+
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        return res.json({
+            status: 'online',
+            database: isLocal ? 'local' : 'cloud',
+            host: dbHost,
+            databaseName: dbName,
+            uptimeSeconds: Math.round(process.uptime())
+        });
+    } catch (err) {
+        return res.status(503).json({
+            status: 'degraded',
+            database: 'unreachable',
+            error: err.message
+        });
+    }
 });
 
 // Global error handler
@@ -186,7 +200,7 @@ async function startServer() {
         console.log(`Database Connected: ${dbLabel}`);
         console.log(`================================================================`);
 
-        app.listen(PORT, () => {
+        const server = app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
 
             // Initialize Brevo API check and Background Workers
@@ -207,29 +221,54 @@ async function startServer() {
             }
 
 
-            // Periodic payment background worker (receipt delivery, ledger sync)
-            setInterval(async () => {
+            // Periodic payment background worker with overlap guard
+            let isProcessingPaymentJobs = false;
+            const paymentInterval = setInterval(async () => {
+                if (isProcessingPaymentJobs) return;
+                isProcessingPaymentJobs = true;
                 try {
                     await paymentJobRunner.processPendingJobs();
                 } catch (err) {
                     console.error('[Worker] Payment jobs worker error:', err.message);
+                } finally {
+                    isProcessingPaymentJobs = false;
                 }
             }, 15000);
+            if (paymentInterval.unref) paymentInterval.unref();
 
             // Periodic subscription expiry check (alerts owners 3 days prior)
-            setInterval(async () => {
+            const subInterval = setInterval(async () => {
                 try {
                     await subscriptionWatcher.checkExpiringSubscriptions(3);
                 } catch (err) {
                     console.error('[Worker] Subscription watcher error:', err.message);
                 }
             }, 6 * 60 * 60 * 1000);
+            if (subInterval.unref) subInterval.unref();
 
             // Initial non-blocking check 30 seconds after boot
-            setTimeout(() => {
+            const bootTimer = setTimeout(() => {
                 subscriptionWatcher.checkExpiringSubscriptions(3).catch(() => { });
             }, 30000);
+            if (bootTimer.unref) bootTimer.unref();
         });
+
+        // Request & socket timeouts to protect against slowloris and hung connections
+        server.requestTimeout = 30000;
+        server.headersTimeout = 35000;
+        server.keepAliveTimeout = 65000;
+
+        // Graceful shutdown on SIGTERM / SIGINT
+        const shutdown = async (signal) => {
+            console.log(`[Server] Received ${signal}, shutting down gracefully...`);
+            server.close(async () => {
+                await prisma.$disconnect();
+                process.exit(0);
+            });
+            setTimeout(() => process.exit(1), 10000).unref();
+        };
+        process.on('SIGTERM', () => shutdown('SIGTERM'));
+        process.on('SIGINT', () => shutdown('SIGINT'));
     } catch (error) {
         console.error("Database Connection Failed");
         console.error(error.message);

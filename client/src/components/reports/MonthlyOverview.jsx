@@ -873,7 +873,7 @@ export function MonthlyOverview({ inventory, recipes = [], productions = [], set
       </Card>
 
       {/* PURCHASES + EXPENSES SIDE BY SIDE */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 14 }}>
         <Card>
           <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Purchases this month</div>
           {mPurchases.length === 0 ? (

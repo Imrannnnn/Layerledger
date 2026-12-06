@@ -670,7 +670,7 @@ export function Purchases({ inventory, setInventory, expenses, setExpenses, setV
       <Link size={14} style={{ flexShrink: 0 }} />
       <span>When you log a purchase here, the <strong>Cost/Unit</strong> in your Inventory updates automatically.</span>
     </div>
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 14 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10, marginBottom: 14 }}>
       <Card style={{ padding: "12px 14px" }}><div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>{selectedMonth === "all" ? "All-Time Total" : `${formatMonthLabel(selectedMonth)} Total`}</div><div style={{ fontFamily: "'Playfair Display',serif", fontSize: 20, fontWeight: 700, color: "var(--text)" }}>{fmt(monthTotal)}</div></Card>
       <Card style={{ padding: "12px 14px" }}><div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>Purchases logged</div><div style={{ fontFamily: "'Playfair Display',serif", fontSize: 20, fontWeight: 700, color: "var(--text)" }}>{loggedPurchasesCount}</div></Card>
       <Card style={{ padding: "12px 14px" }}><div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1, marginBottom: 4 }}>Items updated</div><div style={{ fontFamily: "'Playfair Display',serif", fontSize: 20, fontWeight: 700, color: "#357A52" }}>{itemsUpdatedCount}</div></Card>

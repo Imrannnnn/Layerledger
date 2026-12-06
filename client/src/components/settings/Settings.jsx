@@ -423,7 +423,7 @@ export function PricingSetup({ settings, setSetting }) {
           </div>
 
           {/* Operational Hours, Monthly Orders, and Monthly Overhead */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10, marginTop: 6 }}>
             <div>
               <label style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5, display: "block", marginBottom: 4 }}>
                 Monthly Overhead (₦)
@@ -652,7 +652,7 @@ export function PanLibraryCard() {
 
       <div style={{ borderTop: "1px dashed var(--border)", paddingTop: 10 }}>
         <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.6, marginBottom: 8 }}>Add Custom Pan or Tray</div>
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr auto", gap: 6, alignItems: "flex-end" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, alignItems: "flex-end" }}>
           <div>
             <label style={{ fontSize: 10, color: "var(--muted)", display: "block", marginBottom: 2 }}>Pan Name</label>
             <input
@@ -944,7 +944,7 @@ export function Settings({ company, setCompany, settings, setSettings, users, se
       <Card style={{ marginTop: 14 }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Invoice Template</div>
         <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>Choose a layout for your client invoices and quotes. All templates use your brand colour and logo.</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
           {[
             { id: "classic", label: "Classic", desc: "Traditional letterhead style" },
             { id: "modern", label: "Modern", desc: "Clean with bold header" },
@@ -1000,7 +1000,7 @@ export function Settings({ company, setCompany, settings, setSettings, users, se
       )}
       <Card style={{ marginBottom: 14, background: "#FFF9EE", borderColor: "var(--gold)" }}>
         <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 14, fontWeight: 600, marginBottom: 12 }}>Add New User</div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
           <Inp label="Full Name *" value={newUser.name} onChange={v => setNewUser(p => ({ ...p, name: v }))} placeholder="e.g. Ngozi Baker" />
           <Sel label="Role *" value={newUser.role} onChange={v => setNewUser(p => ({ ...p, role: v }))} options={Object.entries(ROLES).map(([k, v]) => ({ value: k, label: v }))} />
           <Inp label="PIN * (min 4 digits)" value={newUser.pin} onChange={v => setNewUser(p => ({ ...p, pin: v }))} placeholder="e.g. 5678" type="number" />

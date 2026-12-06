@@ -430,7 +430,7 @@ Ignore stamp duty and VAT lines under ₦500.`
         </Card>
       ) : (
         <div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 12, marginBottom: 14 }}>
             {[
               { label: "Credits (In)", val: fmt(credits.reduce((s, t) => s + t.amount, 0)), sub: `${credits.length} payments in`, color: "#357A52" },
               { label: "Debits (Out)", val: fmt(debits.reduce((s, t) => s + t.amount, 0)), sub: `${debits.length} payments out`, color: "#B03A2E" },

@@ -1346,6 +1346,10 @@ export function HomePage({
           .bw-home-root .nav-links {
             display: none;
           }
+          .bw-home-root .nav-in {
+            justify-content: space-between;
+            gap: 12px;
+          }
           .bw-home-root .foot-grid {
             grid-template-columns: 1fr;
             gap: 28px;
@@ -1367,6 +1371,31 @@ export function HomePage({
         }
 
         @media (max-width: 560px) {
+          .bw-home-root .wrap {
+            padding: 0 14px;
+          }
+          .bw-home-root .nav-in {
+            height: 66px;
+            gap: 8px;
+          }
+          .bw-home-root .brand-logo-wrap {
+            gap: 8px;
+            font-size: 18px;
+            min-width: 0;
+          }
+          .bw-home-root .brand-logo-img {
+            height: 34px;
+            max-width: 40px;
+          }
+          .bw-home-root .nav-cta {
+            gap: 6px;
+            flex-shrink: 0;
+          }
+          .bw-home-root .nav-cta .btn {
+            padding: 8px 11px;
+            font-size: 13px;
+            white-space: nowrap;
+          }
           .bw-home-root .fields {
             grid-template-columns: 1fr;
           }
@@ -1379,6 +1408,19 @@ export function HomePage({
           }
           .bw-home-root .cta-wrap {
             padding: 44px 22px;
+          }
+        }
+        @media (max-width: 370px) {
+          .bw-home-root .brand-logo-wrap {
+            font-size: 16px;
+            gap: 6px;
+          }
+          .bw-home-root .brand-logo-img {
+            height: 30px;
+          }
+          .bw-home-root .nav-cta .btn {
+            padding: 7px 9px;
+            font-size: 12px;
           }
         }
       `}</style>

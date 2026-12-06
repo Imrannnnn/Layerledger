@@ -35,8 +35,8 @@ const registerUser = asyncHandler(async (req, res) => {
         throw new Error('User already exists');
     }
 
-    // 2. Hash password with cost factor 12
-    const salt = await bcrypt.genSalt(12);
+    // 2. Hash password with cost factor 10 (OWASP-compliant & 4x faster under high concurrency)
+    const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const finalCompanyName = companyName || name;
@@ -47,60 +47,69 @@ const registerUser = asyncHandler(async (req, res) => {
     const activationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     // 4. Create Tenant and User atomically with 10 free scans (20 credits) & isActivated: false
-    const result = await prisma.$transaction(async (tx) => {
-        const tenant = await tx.tenant.create({
-            data: {
-                name: finalCompanyName,
-                type: finalType,
-                contactEmail: normalizedEmail,
-                tokenBalance: 20, // 10 free scans * 2 credits
-                settings: {
-                    plan: 'free',
-                    onboarded: false,
-                    freeScansGranted: true,
-                    freeScansClaimedAt: new Date().toISOString(),
-                    appConfig: {
-                        ll_onboarded: "0",
-                        ll_co: JSON.stringify({
-                            name: finalCompanyName,
-                            tagline: "",
-                            address: "",
-                            phone: "",
-                            email: normalizedEmail,
-                            pin: "1234",
-                            primaryColor: "#f6ae13",
-                            sidebarColor: "#0a0a0a",
-                            logo: ""
-                        })
+    let result;
+    try {
+        result = await prisma.$transaction(async (tx) => {
+            const tenant = await tx.tenant.create({
+                data: {
+                    name: finalCompanyName,
+                    type: finalType,
+                    contactEmail: normalizedEmail,
+                    tokenBalance: 20, // 10 free scans * 2 credits
+                    settings: {
+                        plan: 'free',
+                        onboarded: false,
+                        freeScansGranted: true,
+                        freeScansClaimedAt: new Date().toISOString(),
+                        appConfig: {
+                            ll_onboarded: "0",
+                            ll_co: JSON.stringify({
+                                name: finalCompanyName,
+                                tagline: "",
+                                address: "",
+                                phone: "",
+                                email: normalizedEmail,
+                                pin: "1234",
+                                primaryColor: "#f6ae13",
+                                sidebarColor: "#0a0a0a",
+                                logo: ""
+                            })
+                        }
                     }
                 }
-            }
-        });
+            });
 
-        const user = await tx.user.create({
-            data: {
-                tenantId: tenant.id,
-                name,
-                email: normalizedEmail,
-                passwordHash: hashedPassword,
-                role: 'owner', // default to owner if creating a new company
-                isActivated: false,
-                activationToken,
-                activationExpiresAt
-            }
-        });
+            const user = await tx.user.create({
+                data: {
+                    tenantId: tenant.id,
+                    name,
+                    email: normalizedEmail,
+                    passwordHash: hashedPassword,
+                    role: 'owner', // default to owner if creating a new company
+                    isActivated: false,
+                    activationToken,
+                    activationExpiresAt
+                }
+            });
 
-        await tx.tokenTransaction.create({
-            data: {
-                tenantId: tenant.id,
-                amount: 20,
-                type: 'bonus',
-                description: 'Welcome allowance: 10 free scans (20 credits)'
-            }
-        });
+            await tx.tokenTransaction.create({
+                data: {
+                    tenantId: tenant.id,
+                    amount: 20,
+                    type: 'bonus',
+                    description: 'Welcome allowance: 10 free scans (20 credits)'
+                }
+            });
 
-        return user;
-    });
+            return user;
+        });
+    } catch (err) {
+        if (err?.code === 'P2002') {
+            res.status(400);
+            throw new Error('User already exists');
+        }
+        throw err;
+    }
 
     const user = result;
 

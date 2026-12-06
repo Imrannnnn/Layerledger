@@ -493,7 +493,7 @@ export function GeneralLedgerView({ company }) {
             )}
 
             <form onSubmit={handleSaveManualEntry}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 12, marginBottom: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 12, marginBottom: 14 }}>
                 <div>
                   <label style={{ fontSize: 11, color: "var(--muted)", textTransform: "uppercase", fontWeight: 700 }}>Entry Date *</label>
                   <input
@@ -522,7 +522,7 @@ export function GeneralLedgerView({ company }) {
               </div>
 
               {manualLines.map((line, idx) => (
-                <div key={idx} style={{ display: "grid", gridTemplateColumns: "2.5fr 1fr 1fr 24px", gap: 8, marginBottom: 8, alignItems: "center" }}>
+                <div key={idx} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8, marginBottom: 8, alignItems: "center" }}>
                   <select
                     value={line.accountCode}
                     onChange={e => {

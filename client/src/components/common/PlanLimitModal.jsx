@@ -87,6 +87,7 @@ export function PlanLimitModal({
 
   return (
     <div
+      className="bw-modal-backdrop"
       style={{
         position: "fixed",
         inset: 0,
@@ -100,17 +101,19 @@ export function PlanLimitModal({
       }}
     >
       <div
+        className="bw-modal-card"
         style={{
           background: "var(--panel, #FDFAF4)",
           borderRadius: 16,
           padding: "28px 24px",
           maxWidth: 520,
           width: "100%",
-          maxHeight: "90vh",
+          maxHeight: "90dvh",
           overflowY: "auto",
           boxShadow: "0 20px 40px rgba(0, 0, 0, 0.2)",
           border: "1px solid var(--border, #E0D3BB)",
-          position: "relative"
+          position: "relative",
+          boxSizing: "border-box"
         }}
       >
         {/* Close Button */}

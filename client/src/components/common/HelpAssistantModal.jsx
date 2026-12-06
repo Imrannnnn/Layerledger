@@ -898,6 +898,7 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
 
   return (
     <div
+      className="bw-help-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -914,6 +915,7 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
       }}
     >
       <div
+        className="bw-help-modal"
         style={{
           background: 'var(--panel, #FDFAF4)',
           borderRadius: 16,
@@ -931,6 +933,7 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
       >
         {/* Header Bar */}
         <div
+          className="bw-help-header"
           style={{
             padding: '16px 24px',
             background: 'var(--sidebar, #1E1712)',
@@ -942,7 +945,7 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
             flexShrink: 0
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
             <div
               style={{
                 width: 36,
@@ -952,13 +955,14 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--gold, #C8912A)'
+                color: 'var(--gold, #C8912A)',
+                flexShrink: 0
               }}
             >
               <Sparkles size={20} />
             </div>
-            <div>
-              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, fontWeight: 700, color: 'var(--gold, #C8912A)' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 'clamp(15px, 3.8vw, 18px)', fontWeight: 700, color: 'var(--gold, #C8912A)' }}>
                 BakeWealth AI Assistant & Kitchen Guide
               </div>
               <div style={{ fontSize: 12, color: '#D4C4B5' }}>
@@ -967,7 +971,7 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="bw-help-header-controls" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {/* Guide vs Chat Tab Switcher */}
             <div style={{ display: 'flex', background: 'rgba(255,255,255,0.08)', borderRadius: 8, padding: 3 }}>
               <button
@@ -1033,9 +1037,10 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
         </div>
 
         {/* Modal Body Container */}
-        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        <div className="bw-help-body" style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
           {/* Sidebar Topic List */}
           <div
+            className="bw-help-sidebar"
             style={{
               width: 280,
               background: '#F9F5EE',
@@ -1048,7 +1053,7 @@ When explaining technical terms like 'calibrated', 'density', 'levelled height',
               gap: 4
             }}
           >
-            <div style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--muted, #8C6E52)', padding: '6px 10px 8px' }}>
+            <div className="bw-help-sidebar-label" style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--muted, #8C6E52)', padding: '6px 10px 8px' }}>
               Select Help Section
             </div>
 

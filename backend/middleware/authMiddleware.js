@@ -1,9 +1,20 @@
 const jwt = require('jsonwebtoken');
 const prisma = require('../prisma');
 
-// In-memory cache for authenticated users to prevent pool exhaustion during concurrent requests
+// Bounded in-memory LRU cache for authenticated users to prevent pool exhaustion and unbounded memory growth
 const userCache = new Map();
 const USER_CACHE_TTL = 30 * 1000;
+const MAX_USER_CACHE_SIZE = 2000;
+
+function setCachedUser(userId, userObj) {
+    if (userCache.has(userId)) {
+        userCache.delete(userId);
+    } else if (userCache.size >= MAX_USER_CACHE_SIZE) {
+        const oldestKey = userCache.keys().next().value;
+        if (oldestKey !== undefined) userCache.delete(oldestKey);
+    }
+    userCache.set(userId, { user: userObj, timestamp: Date.now() });
+}
 
 /**
  * Middleware to protect routes by verifying JWT token
@@ -47,7 +58,7 @@ const protect = async (req, res, next) => {
                 });
 
                 if (req.user) {
-                    userCache.set(decoded.id, { user: req.user, timestamp: Date.now() });
+                    setCachedUser(decoded.id, req.user);
                 }
             }
 

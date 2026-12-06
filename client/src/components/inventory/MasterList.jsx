@@ -179,10 +179,10 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
     )}
 
     {open&&<div style={{marginTop:14,borderTop:"1px solid var(--border)",paddingTop:14}} onClick={e=>e.stopPropagation()}>
-      <div style={{display:"grid",gridTemplateColumns:"1.2fr 0.8fr",gap:20}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(260px, 100%), 1fr))",gap:20}}>
 
         {/* LEFT — ingredient table */}
-        <div>
+        <div style={{minWidth:0}}>
           <div style={{fontSize:10.5,color:"var(--muted)",textTransform:"uppercase",letterSpacing:0.8,marginBottom:10}}>
             {isPastry
               ?`Ingredients — ${batchCount} batch${+batchCount>1?"es":""} (${(+batchCount*(r.batchSize||r.perBatch||0))} pieces)`
@@ -193,6 +193,7 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
               :`Ingredients — ${size}" · ${shape} · ${layers} layer${+layers>1?"s":""}`}
             {!isPastry&&!isCovering&&!isPortions&&<span style={{color:"var(--gold)",marginLeft:6}}>(×{factor.toFixed(2)} scaled via geometry)</span>}
           </div>
+          <div className="bw-table-wrap">
           <table style={{width:"100%",borderCollapse:"collapse"}}>
             <thead><tr>
               {["Ingredient","Qty needed","Unit cost","Line cost"].map(h=><th key={h} style={{textAlign:h==="Ingredient"?"left":"right",fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:0.8,paddingBottom:6,fontWeight:500}}>{h}</th>)}
@@ -240,6 +241,7 @@ export function RecipeCard({r, inventory, isOwner, onEdit, onDelete, onDuplicate
               </tr>}
             </tfoot>
           </table>
+          </div>
           <div style={{marginTop:10,fontSize:11.5,color:"var(--muted)",background:"#F5F0E4",borderRadius:7,padding:"7px 10px"}}>
             Boxes, boards and delivery are added at production entry — not here.
           </div>
@@ -904,14 +906,14 @@ export function InventoryTab({inventory,setInventory,isOwner,showMsg=()=>{},setV
 
 
     {/* SUMMARY CARDS */}
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:12}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(105px, 1fr))",gap:10,marginBottom:12}}>
       <Card style={{padding:"12px 14px"}}><div style={{fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.8,marginBottom:4}}>Total items</div><div style={{fontSize:22,fontWeight:500,color:"var(--text)"}}>{inventory.length}</div></Card>
       <Card style={{padding:"12px 14px"}}><div style={{fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.8,marginBottom:4}}>Items OK</div><div style={{fontSize:22,fontWeight:500,color:"#357A52"}}>{okCount}</div></Card>
       <Card style={{padding:"12px 14px",background:"#FFF9EE",borderColor:"var(--gold)"}}><div style={{fontSize:10,color:"var(--gold)",textTransform:"uppercase",letterSpacing:.8,marginBottom:4}}>Low / Out</div><div style={{fontSize:22,fontWeight:500,color:"var(--gold)"}}>{lowStock.length}</div></Card>
     </div>
 
     {/* LOW STOCK BANNER */}
-    {lowStock.length>0&&<div style={{background:"#FFF9EE",border:"1px solid var(--gold)",borderRadius:8,padding:"9px 14px",fontSize:12.5,color:"var(--gold)",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+    {lowStock.length>0&&<div style={{background:"#FFF9EE",border:"1px solid var(--gold)",borderRadius:8,padding:"9px 14px",fontSize:12.5,color:"var(--gold)",marginBottom:12,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
       <span style={{display:"inline-flex",alignItems:"center",gap:5}}><AlertTriangle size={13}/> {lowStock.map(i=>i.name).join(", ")} — below minimum</span>
       <Btn small variant="outline" onClick={()=>setView("shopping")} style={{display:"inline-flex",alignItems:"center",gap:5}}><ShoppingCart size={13}/> Shopping List →</Btn>
     </div>}
@@ -936,7 +938,7 @@ export function InventoryTab({inventory,setInventory,isOwner,showMsg=()=>{},setV
       {importStep===1&&<div>
         <div style={{fontSize:12.5,color:"var(--muted)",marginBottom:10,lineHeight:1.7}}>Open your Excel. Copy each column and paste into its own box. Only item names and cost per unit are required.</div>
         <div style={{background:"#FFF9EE",border:"1px solid #E8D5A3",borderRadius:7,padding:"8px 12px",fontSize:12,color:"var(--gold)",marginBottom:12}}>Just copy from Excel as-is. No reformatting needed.</div>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:10}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(180px, 1fr))",gap:10,marginBottom:10}}>
           <div>
             <label style={{fontSize:10,color:"var(--muted)",display:"block",marginBottom:4,textTransform:"uppercase",letterSpacing:.8,fontWeight:500}}>Item Names *</label>
             <textarea value={pasteN} onChange={e=>{setPasteN(e.target.value);checkMatch()}} placeholder={"FlourSugarOilEggsButter"} style={{width:"100%",minHeight:120,padding:"8px",borderRadius:8,border:"1px solid var(--border)",background:"var(--panel)",fontSize:12,fontFamily:"monospace",color:"var(--text)",boxSizing:"border-box",resize:"vertical",outline:"none"}}/>
@@ -1001,7 +1003,7 @@ export function InventoryTab({inventory,setInventory,isOwner,showMsg=()=>{},setV
     {/* ADD SINGLE ITEM */}
     {showAdd&&isOwner&&<Card style={{marginBottom:14,background:"#FFF9EE",borderColor:"var(--gold)"}}>
       <div style={{fontFamily:"'Playfair Display',serif",fontSize:14,fontWeight:600,marginBottom:12}}>Add New Item</div>
-      <div style={{display:"grid",gridTemplateColumns:"1.5fr 1.2fr 1fr 1.2fr",gap:10,marginBottom:10}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))",gap:10,marginBottom:10}}>
         <Inp label="Item Name *" value={newItem.name} onChange={v=>setNewItem(p=>({...p,name:v}))} placeholder="e.g. Flour"/>
         <div>
           <label style={{fontSize:10,color:"var(--muted)",display:"block",marginBottom:4,textTransform:"uppercase",letterSpacing:.8,fontWeight:500}}>Category *</label>
@@ -2115,12 +2117,12 @@ export function PackagingTab({inventory,setInventory,isOwner,searchQuery=""}){
   }
 
   return <div>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14,flexWrap:"wrap",gap:8}}>
       <div style={{fontSize:13,color:"var(--muted)"}}>Boards, boxes and packaging items ({items.length} items). Prices update automatically in Order Calculator when edited here.</div>
       {isOwner&&<Btn small onClick={()=>setAdding(true)}>+ Add item</Btn>}
     </div>
     {adding&&<Card style={{marginBottom:12,borderLeft:"4px solid var(--gold)"}}>
-      <div style={{display:"grid",gridTemplateColumns:"1.5fr 1fr 1fr 1fr auto",gap:8,alignItems:"end"}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(140px, 1fr))",gap:8,alignItems:"end"}}>
         <Inp label="Item name" value={newItem.name} onChange={v=>setNewItem(n=>({...n,name:v}))} placeholder="e.g. Cake Board 8&quot;"/>
         <Inp label="Price (₦)" type="number" value={newItem.price} onChange={v=>setNewItem(n=>({...n,price:v}))} placeholder="e.g. 450"/>
         <div>
@@ -3456,7 +3458,7 @@ export function CoveringCalibrationCard({ recipeModal, setRecipeModal }) {
         Tick the roles this recipe can perform. When quoting a cake, the dropdowns will only show recipes that can do that job.
       </p>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, marginBottom: 12 }}>
         <div style={{ border: canFill ? "1.5px solid var(--gold)" : "1px solid var(--border)", background: canFill ? "#FFF9EE" : "var(--panel)", borderRadius: 8, padding: 10 }}>
           <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontWeight: 600, fontSize: 12.5, color: "var(--text)" }}>
             <input
@@ -3571,7 +3573,7 @@ export function CoveringCalibrationCard({ recipeModal, setRecipeModal }) {
         <div style={{ fontSize: 11.5, fontWeight: 600, color: "#2355A0", marginBottom: 6 }}>
           Or calibrate it · Cover one cake, weigh what left the bowl
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginBottom: 6 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: 6, marginBottom: 6 }}>
           <select value={calShape} onChange={e => { setCalShape(e.target.value); doReverseCal(calUsedGrams) }} style={{ ...iSt, fontSize: 11, padding: "4px" }}>
             <option value="round">Round</option>
             <option value="square">Square</option>

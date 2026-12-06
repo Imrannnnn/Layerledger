@@ -143,7 +143,7 @@ export function Login({ onLogin, initialError = "", initialTab = "login", onBack
         }
       `}</style>
       
-      <Card style={{ width: "100%", maxWidth: 410, padding: 32, textAlign: "left", position: "relative" }}>
+      <Card className="bw-login-card" style={{ width: "100%", maxWidth: 410, padding: 32, textAlign: "left", position: "relative" }}>
         {onBackToHome && (
           <button
             type="button"

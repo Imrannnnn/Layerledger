@@ -163,6 +163,8 @@ export function TokenPurchaseModal({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
                   transition: "all 0.15s ease",
                   position: "relative"
                 }}
@@ -213,7 +215,7 @@ export function TokenPurchaseModal({
         </div>
 
         {/* Purchase Action Buttons */}
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center", flexWrap: "wrap" }}>
           {onOpenSettings && (
             <button
               type="button"

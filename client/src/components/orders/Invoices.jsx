@@ -308,7 +308,7 @@ export function Invoices({productions,company,prefillProd,setPrefillProd,isOwner
         </div>
 
         {/* Summary row */}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12,marginBottom:18}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(130px, 1fr))",gap:12,marginBottom:18}}>
           {[
             {l:"Total invoices",v:totalInvoices,c:"var(--text)"},
             {l:"Total invoiced",v:"₦"+totalInvoiced.toLocaleString(),c:"var(--gold)"},

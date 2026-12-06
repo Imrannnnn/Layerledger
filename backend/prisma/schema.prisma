@@ -58,6 +58,7 @@ model User {
   tenant               Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([activationToken])
 }
 
 model Client {
@@ -179,6 +180,9 @@ model Order {
 
   @@index([tenantId])
   @@index([clientId])
+  @@index([tenantId, status, deliveredAt])
+  @@index([tenantId, orderDate])
+  @@index([tenantId, createdAt])
 }
 
 model OrderItem {
@@ -228,6 +232,7 @@ model Transaction {
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([tenantId, date])
 }
 
 model Expense {
@@ -245,6 +250,7 @@ model Expense {
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([tenantId, date])
 }
 
 model Invoice {
@@ -263,6 +269,7 @@ model Invoice {
 
   @@index([tenantId])
   @@index([orderId])
+  @@index([tenantId, createdAt])
 }
 
 model Packaging {
@@ -317,6 +324,7 @@ model Purchase {
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+  @@index([tenantId, date])
 }
 
 model InventoryHistory {
@@ -340,6 +348,8 @@ model InventoryHistory {
 
   @@index([tenantId])
   @@index([inventoryItemId])
+  @@index([tenantId, date])
+  @@index([tenantId, referenceId])
 }
 
 model TokenTransaction {
@@ -404,6 +414,7 @@ model Payment {
 
   @@index([tenantId])
   @@index([status])
+  @@index([status, createdAt])
   @@index([providerReference])
 }
 

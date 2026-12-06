@@ -64,7 +64,7 @@ export function Payables({inventory,setInventory}){
       <span>A credit purchase records goods you've taken now but will pay for later. It adds to what you owe (Accounts Payable). When you pay, the debt and your cash both go down — the cost only hits your P&L through COGS when you sell the cake.</span>
     </div>
 
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:16}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(110px, 1fr))",gap:10,marginBottom:16}}>
       <Card style={{textAlign:"center",padding:"13px 15px"}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:20,fontWeight:700,color:"#B03A2E"}}>{fmt(totalOwed)}</div><div style={{fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.7,marginTop:3}}>Total Owed</div></Card>
       <Card style={{textAlign:"center",padding:"13px 15px"}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:20,fontWeight:700}}>{openBills}</div><div style={{fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.7,marginTop:3}}>Open Bills</div></Card>
       <Card style={{textAlign:"center",padding:"13px 15px"}}><div style={{fontFamily:"'Playfair Display',serif",fontSize:20,fontWeight:700,color:overdue>0?"#B03A2E":"var(--text)"}}>{fmt(overdue)}</div><div style={{fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.7,marginTop:3}}>Overdue</div></Card>
@@ -89,7 +89,7 @@ export function Payables({inventory,setInventory}){
         <input type="checkbox" checked={f.addToInventory} onChange={e=>setF(p=>({...p,addToInventory:e.target.checked}))}/>
         Add these goods to inventory now
       </label>
-      {f.addToInventory&&<div style={{display:"grid",gridTemplateColumns:"2fr 1fr 1fr",gap:8,marginBottom:10,padding:10,background:"var(--bg)",borderRadius:8}}>
+      {f.addToInventory&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(130px, 1fr))",gap:8,marginBottom:10,padding:10,background:"var(--bg)",borderRadius:8}}>
         <div><label style={{fontSize:10,color:"var(--muted)"}}>Item</label><select value={f.invId} onChange={e=>setF(p=>({...p,invId:e.target.value}))} style={iSt}><option value="">— Select —</option>{inventory.map(i=><option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}</select></div>
         <div><label style={{fontSize:10,color:"var(--muted)"}}>Packs</label><input type="number" value={f.qty} onChange={e=>setF(p=>({...p,qty:e.target.value}))} style={iSt}/></div>
         <div><label style={{fontSize:10,color:"var(--muted)"}}>Pack size</label><input type="number" value={f.unitSize} onChange={e=>setF(p=>({...p,unitSize:e.target.value}))} style={iSt}/></div>

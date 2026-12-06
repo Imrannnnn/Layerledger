@@ -151,7 +151,7 @@ export function StockStatement({inventory, productions = [], expenses = [], comp
 
     {osItems.length===0&&<Alert msg={`No opening stock locked for ${monthLabel}. Go to Settings → Opening Stock to set it.`} color="gold"/>}
 
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12,marginBottom:16}}>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(120px, 1fr))",gap:12,marginBottom:16}}>
       {[{l:"Total Purchased",v:fmt(totalPurchased),s:"from receipts this month",c:"#357A52"},
         {l:"Used in Production",v:fmt(totalUsedValue),s:`${monthProds.length} orders`,c:"#B03A2E"},
         {l:"Closing Stock Value",v:fmt(inventory.reduce((s,i)=>{

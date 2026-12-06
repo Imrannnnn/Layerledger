@@ -312,7 +312,7 @@ Analyze this cake image carefully and return ONLY valid JSON with this exact str
 
     <Steps steps={["Cake Details","Cost Breakdown","Confirm"]} cur={step}/>
 
-    {step===1&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+    {step===1&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(280px, 100%), 1fr))",gap:16}}>
       <Card>
         <div style={{fontFamily:"'Playfair Display',serif",fontSize:15,fontWeight:600,marginBottom:12,display:"flex",alignItems:"center",gap:8}}>
           <Camera size={16} /> Cake Photo <span style={{fontSize:11,color:"var(--muted)"}}>(recommended)</span>
@@ -504,7 +504,7 @@ Analyze this cake image carefully and return ONLY valid JSON with this exact str
       </Card>
     </div>}
 
-    {step===2&&<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+    {step===2&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(min(280px, 100%), 1fr))",gap:16}}>
       <Card>
         <div style={{fontFamily:"'Playfair Display',serif",fontSize:16,fontWeight:600,marginBottom:16}}>Cost Breakdown</div>
         {tiers.map((tier,ti)=><div key={tier.id} style={{marginBottom:14}}>
@@ -552,10 +552,10 @@ Analyze this cake image carefully and return ONLY valid JSON with this exact str
           <Check size={18} color="#357A52" /> Ready to Save
         </div>
         <p style={{fontSize:13,color:"var(--muted)",marginTop:0}}>This will create a production record and deduct all ingredients from inventory.</p>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,padding:"12px 0",borderTop:"1px solid var(--border)"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(110px, 1fr))",gap:8,padding:"12px 0",borderTop:"1px solid var(--border)"}}>
           {[["Prod. Cost",fmt(totalProdCost)],["Sale Price",fmt(effectiveSale)],["Gross Profit",fmt(effectiveSale-totalProdCost)]].map(([k,v])=><div key={k} style={{background:"var(--panel)",borderRadius:8,padding:"10px 12px"}}><div style={{fontSize:10,color:"var(--muted)",textTransform:"uppercase",letterSpacing:0.8}}>{k}</div><div style={{fontFamily:"'Playfair Display',serif",fontSize:15,fontWeight:700,color:"var(--gold)",marginTop:3}}>{v}</div></div>)}
         </div>
-        <div style={{display:"flex",gap:8,marginTop:4}}>
+        <div style={{display:"flex",gap:8,marginTop:4,flexWrap:"wrap"}}>
           <Btn
             variant={orderLimitCheck?.exceeded ? "primary" : "success"}
             onClick={doSave}

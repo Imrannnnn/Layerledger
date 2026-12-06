@@ -131,7 +131,7 @@ export function CurrencyConverterCard({ company, setCompany, onCurrencyChanged }
       </div>
 
       {/* Grid: 2 columns on wide screens */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 16 }}>
         
         {/* Column 1: Change Business Currency */}
         <div style={{ background: "#FDFAF4", border: "1px solid var(--border)", borderRadius: 10, padding: 14 }}>
@@ -273,8 +273,8 @@ export function CurrencyConverterCard({ company, setCompany, onCurrencyChanged }
           </div>
 
           {/* Currencies From / Swap / To */}
-          <div style={{ display: "flex", gap: 6, alignItems: "flex-end", marginBottom: 10 }}>
-            <div style={{ flex: 1 }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "flex-end", marginBottom: 10, flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 110px", minWidth: 0 }}>
               <label style={{ fontSize: 10, color: "var(--muted)", display: "block", marginBottom: 3, textTransform: "uppercase", fontWeight: 600 }}>
                 From
               </label>
@@ -427,7 +427,7 @@ export function CurrencyConverterModal({ isOpen, onClose, company, setCompany, i
       onClose={onClose}
     >
       <div style={{ marginBottom: 12 }}>
-        <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 8 }}>
+        <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--border)", paddingBottom: 8, flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => setActiveTab("converter")}

@@ -1291,7 +1291,7 @@ Return ONLY valid JSON with this exact structure, no preamble:
     <div>
       <SHead title="Receipt Scanner & Purchases" sub="Scan paper receipts using AI or type items manually to update stock levels." />
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: 16, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 16, alignItems: "start" }}>
 
         {/* Left Side: Upload or Choose Method */}
         <Card>
@@ -1662,7 +1662,7 @@ Return ONLY valid JSON with this exact structure, no preamble:
 
                   {/* Quantity & Cost input row */}
                   {r.approved && (
-                    <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr 1fr 1fr", gap: 6, marginBottom: 6 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 6, marginBottom: 6 }}>
                       <div>
                         <label style={{ fontSize: 9.5, color: "var(--muted)" }}>Qty bought</label>
                         <input type="number" value={r.qty || ""} onChange={e => updateRow(idx, "qty", e.target.value)} style={{ ...iSt, padding: "4px 6px", fontSize: 12 }} />

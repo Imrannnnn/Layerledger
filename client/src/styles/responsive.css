@@ -1,0 +1,316 @@
+/* ============================================================================
+ * BakeWealth Global Responsive & Mobile UI Stylesheet
+ * Ensures clean, balanced, overflow-free layouts from 320px to desktop.
+ * Preserves desktop layout completely intact.
+ * ============================================================================ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* Smooth touch scrolling */
+.bw-scroll-x,
+.bw-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Responsive Grid Helpers (Desktop-first defaults preserved) */
+.bw-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bw-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bw-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bw-grid-sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  align-items: start;
+}
+
+.bw-grid-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.bw-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.bw-stack-mobile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bw-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.bw-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bw-hide-desktop {
+  display: none !important;
+}
+
+/* Tablet breakpoint */
+@media (max-width: 960px) {
+  .bw-grid-sidebar,
+  .bw-grid-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .bw-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile breakpoint (phones: 320px - 767px) */
+@media (max-width: 767px) {
+  .bw-hide-mobile {
+    display: none !important;
+  }
+
+  .bw-hide-desktop {
+    display: inline-flex !important;
+  }
+
+  .bw-grid-2,
+  .bw-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .bw-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .bw-stack-mobile {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bw-stack-mobile > * {
+    width: 100%;
+  }
+
+  .bw-page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .bw-filter-bar > * {
+    min-width: 0;
+  }
+
+  /* App shell & topbar mobile spacing */
+  .bw-topbar {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  .bw-topbar-brand {
+    gap: 8px !important;
+    min-width: 0;
+  }
+
+  .bw-topbar-title {
+    font-size: 14.5px !important;
+    max-width: 125px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bw-topbar-actions {
+    gap: 6px !important;
+    flex-shrink: 0;
+  }
+
+  .bw-topbar-btn {
+    padding: 6px 8px !important;
+    min-height: 34px;
+    font-size: 11.5px !important;
+  }
+
+  /* Main content container */
+  .main-content {
+    padding: 12px !important;
+    overflow-x: hidden !important;
+  }
+
+  .main-content main,
+  .main-content > div {
+    max-width: 100% !important;
+  }
+
+  /* Prevent fixed-width elements or wide tables from breaking viewport */
+  .main-content table {
+    font-size: 12.5px;
+  }
+
+  /* Cards & Modals on mobile */
+  .bw-card {
+    padding: 14px !important;
+    border-radius: 10px !important;
+  }
+
+  .bw-modal-backdrop {
+    padding: 10px !important;
+  }
+
+  .bw-modal-card {
+    padding: 16px !important;
+    max-width: 100% !important;
+    max-height: 90dvh !important;
+    border-radius: 12px !important;
+  }
+
+  /* Touch-friendly form inputs & prevent iOS auto-zoom */
+  .main-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .main-content select,
+  .main-content textarea,
+  .bw-modal-card input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .bw-modal-card select,
+  .bw-modal-card textarea {
+    font-size: 16px !important;
+    max-width: 100%;
+  }
+
+  /* Tabs horizontal scroll on tight screens */
+  .bw-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .bw-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bw-tabs > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* Extra small phones (320px - 400px) */
+@media (max-width: 400px) {
+  .bw-grid-4,
+  .bw-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bw-topbar-title {
+    max-width: 96px;
+  }
+}
+
+/* Help Assistant Modal Responsive Layout */
+@media (max-width: 767px) {
+  .bw-help-backdrop {
+    padding: 8px !important;
+  }
+
+  .bw-help-modal {
+    height: 94dvh !important;
+    max-height: 94dvh !important;
+    border-radius: 12px !important;
+  }
+
+  .bw-help-header {
+    padding: 12px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  .bw-help-header-controls {
+    width: 100%;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+
+  .bw-help-body {
+    flex-direction: column !important;
+  }
+
+  .bw-help-sidebar {
+    width: 100% !important;
+    max-height: none !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border, #E0D3BB) !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bw-help-sidebar-label {
+    display: none !important;
+  }
+
+  .bw-help-sidebar > button {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    width: auto !important;
+  }
+
+  .bw-login-card {
+    padding: 22px 16px !important;
+  }
+
+  .bw-onboarding-wrap {
+    padding: 12px !important;
+  }
+
+  .bw-onboarding-card {
+    padding: 18px 14px !important;
+    border-radius: 12px !important;
+  }
+}

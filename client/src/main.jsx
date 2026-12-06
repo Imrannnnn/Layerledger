@@ -6,6 +6,7 @@
  */
 import React from 'react'
 import { createRoot } from 'react-dom/client'
+import './styles/responsive.css'
 import App, { ErrorBoundary } from './App.jsx'
 
 createRoot(document.getElementById('root')).render(

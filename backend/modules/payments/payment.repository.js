@@ -460,16 +460,30 @@ class PaymentRepository {
     }
 
     /**
-     * Fetch pending jobs for worker processing (#25, #26)
+     * Atomically claim and fetch pending jobs for worker processing (#25, #26)
+     * Prevents duplicate execution across overlapping ticks or horizontal instances.
      */
     async getPendingJobs(limit = 10) {
-        return this.prisma.paymentJob.findMany({
-            where: {
-                status: 'PENDING',
-                runAt: { lte: new Date() }
-            },
-            take: limit,
-            orderBy: { runAt: 'asc' }
+        return this.prisma.$transaction(async (tx) => {
+            const pending = await tx.paymentJob.findMany({
+                where: {
+                    status: 'PENDING',
+                    runAt: { lte: new Date() }
+                },
+                take: limit,
+                orderBy: { runAt: 'asc' },
+                select: { id: true }
+            });
+            if (pending.length === 0) return [];
+            const ids = pending.map(j => j.id);
+            await tx.paymentJob.updateMany({
+                where: { id: { in: ids }, status: 'PENDING' },
+                data: { status: 'PROCESSING', updatedAt: new Date() }
+            });
+            return tx.paymentJob.findMany({
+                where: { id: { in: ids }, status: 'PROCESSING' },
+                orderBy: { runAt: 'asc' }
+            });
         });
     }
 

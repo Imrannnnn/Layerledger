@@ -545,7 +545,7 @@ export function Expenses({ expenses, setExpenses, isOwner, company = {} }) {
       )}
 
       {/* Summary Cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 2.5fr", gap: 14, marginBottom: 14, alignItems: "stretch" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", gap: 14, marginBottom: 14, alignItems: "stretch" }}>
         {/* Total card */}
         <Card style={{ borderLeft: "4px solid #B03A2E", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 1, marginBottom: 5 }}>Total Expenses ({filtered.length})</div>

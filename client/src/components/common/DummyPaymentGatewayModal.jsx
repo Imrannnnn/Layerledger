@@ -330,7 +330,7 @@ export function DummyPaymentGatewayModal({
                 <div style={{ fontSize: 12, color: "#15803D", marginBottom: 12, lineHeight: 1.45 }}>
                   Real transaction processed directly on your Paystack account (<strong>dashboard.paystack.com</strong>) with instant automated server verification.
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: 6, marginBottom: 10 }}>
                   <div style={{ background: "#fff", border: "1px solid #DCFCE7", borderRadius: 6, padding: "8px 6px", textAlign: "center", fontSize: 11, fontWeight: 600, color: "#166534" }}>
                     💳 Cards (Verve/Visa/MC)
                   </div>
@@ -396,7 +396,7 @@ export function DummyPaymentGatewayModal({
             ) : (
               /* Sandbox / Dev Channel Selection */
               <>
-                <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr 1fr", gap: 5, marginBottom: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))", gap: 6, marginBottom: 16 }}>
                   {[
                     { id: "paystack", label: "Paystack", icon: <ShieldCheck size={14} /> },
                     { id: "card", label: "Card (Demo)", icon: <CreditCard size={14} /> },

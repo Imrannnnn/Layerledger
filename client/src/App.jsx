@@ -1014,46 +1014,49 @@ export default function App() {
       @keyframes spin{to{transform:rotate(360deg)}}
     `}</style>
 
-    <div style={{ display: "flex", height: "100vh", fontFamily: "'DM Sans',sans-serif", background: "var(--bg)", overflow: "hidden" }}>
+    <div style={{ display: "flex", height: "100dvh", minHeight: "100vh", fontFamily: "'DM Sans',sans-serif", background: "var(--bg)", overflow: "hidden", maxWidth: "100vw" }}>
 
       {/* Desktop sidebar */}
-      {!isMobile && <div style={{ width: 200, background: "var(--sidebar)", display: "flex", flexDirection: "column", flexShrink: 0, height: "100vh" }}>{sidebarContent}</div>}
+      {!isMobile && <div style={{ width: 200, background: "var(--sidebar)", display: "flex", flexDirection: "column", flexShrink: 0, height: "100dvh" }}>{sidebarContent}</div>}
 
       {/* Mobile sidebar overlay */}
       {isMobile && sidebarOpen && <div style={{ position: "fixed", inset: 0, zIndex: 200, display: "flex" }}>
-        <div style={{ width: 220, background: "var(--sidebar)", display: "flex", flexDirection: "column", height: "100%" }}>{sidebarContent}</div>
-        <div style={{ flex: 1, background: "rgba(0,0,0,0.5)" }} onClick={() => setSidebarOpen(false)} />
+        <div style={{ width: "min(260px, 80vw)", background: "var(--sidebar)", display: "flex", flexDirection: "column", height: "100%", boxShadow: "4px 0 24px rgba(0,0,0,0.35)" }}>{sidebarContent}</div>
+        <div style={{ flex: 1, background: "rgba(0,0,0,0.5)", backdropFilter: "blur(2px)" }} onClick={() => setSidebarOpen(false)} />
       </div>}
 
       {/* Main */}
-      <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", display: "flex", flexDirection: "column", minWidth: 0 }}>
         {/* Top Header Bar */}
-        <div style={{
+        <div className="bw-topbar" style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "14px 24px",
+          padding: isMobile ? "10px 12px" : "14px 24px",
           background: "var(--sidebar)",
           borderBottom: "1px solid rgba(200,145,42,0.15)",
           position: "sticky",
           top: 0,
           zIndex: 50,
-          flexShrink: 0
+          flexShrink: 0,
+          gap: 8,
+          minWidth: 0
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div className="bw-topbar-brand" style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, minWidth: 0, flex: "1 1 auto" }}>
             {isMobile && (
-              <button onClick={() => setSidebarOpen(!sidebarOpen)} style={{ background: "none", border: "none", cursor: "pointer", padding: 4, color: gold, display: "flex", alignItems: "center" }}>
+              <button onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Open navigation menu" style={{ background: "none", border: "none", cursor: "pointer", padding: 6, marginLeft: -4, color: gold, display: "flex", alignItems: "center", flexShrink: 0 }}>
                 <Menu size={22} />
               </button>
             )}
-            <img src={company.logo || "/Bakewealthlogo.jpeg"} alt="logo" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover", border: "1px solid rgba(200,145,42,0.3)", background: "#fff" }} />
-            <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 16, color: gold, fontWeight: 700 }}>{company.name || "BakeWealth"}</div>
-            {!isMobile && <div style={{ fontSize: 12, color: "#8B6B4A", marginLeft: 10, background: "rgba(200,145,42,0.1)", padding: "2px 8px", borderRadius: 4 }}>{nav.find(n => n.id === view)?.label || (view === "onboarding" ? "Setup Wizard" : (typeof view === "string" ? view : ""))}</div>}
+            <img src={company.logo || "/Bakewealthlogo.jpeg"} alt="logo" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover", border: "1px solid rgba(200,145,42,0.3)", background: "#fff", flexShrink: 0 }} />
+            <div className="bw-topbar-title" style={{ fontFamily: "'Playfair Display',serif", fontSize: isMobile ? 14.5 : 16, color: gold, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{company.name || "BakeWealth"}</div>
+            {!isMobile && <div style={{ fontSize: 12, color: "#8B6B4A", marginLeft: 10, background: "rgba(200,145,42,0.1)", padding: "2px 8px", borderRadius: 4, whiteSpace: "nowrap" }}>{nav.find(n => n.id === view)?.label || (view === "onboarding" ? "Setup Wizard" : (typeof view === "string" ? view : ""))}</div>}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="bw-topbar-actions" style={{ display: "flex", alignItems: "center", gap: isMobile ? 6 : 10, flexShrink: 0 }}>
             <button
               type="button"
+              className="bw-topbar-btn"
               onClick={() => {
                 setHelpTopic(resolveHelpTopicForView(view))
                 setHelpModalOpen(true)
@@ -1063,7 +1066,7 @@ export default function App() {
                 background: "rgba(200,145,42,0.14)",
                 border: "1px solid rgba(200,145,42,0.4)",
                 borderRadius: 6,
-                padding: "6px 12px",
+                padding: isMobile ? "6px 8px" : "6px 12px",
                 color: gold,
                 fontSize: 12,
                 fontWeight: 600,
@@ -1071,40 +1074,44 @@ export default function App() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                transition: "all 0.15s"
+                transition: "all 0.15s",
+                flexShrink: 0
               }}
               onMouseEnter={e => e.currentTarget.style.background = "rgba(200,145,42,0.22)"}
               onMouseLeave={e => e.currentTarget.style.background = "rgba(200,145,42,0.14)"}
             >
-              <Sparkles size={13} color={gold} />
+              <Sparkles size={14} color={gold} />
               {!isMobile && <span>Need Help? Ask AI</span>}
             </button>
             <button
               type="button"
+              className="bw-topbar-btn"
               onClick={() => setCurrencyModalOpen(true)}
               title="Change Business Currency or Convert"
               style={{
                 background: "rgba(200,145,42,0.14)",
                 border: "1px solid rgba(200,145,42,0.4)",
                 borderRadius: 6,
-                padding: "6px 12px",
+                padding: isMobile ? "6px 8px" : "6px 12px",
                 color: gold,
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: "pointer",
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 6,
-                transition: "all 0.15s"
+                gap: isMobile ? 4 : 6,
+                transition: "all 0.15s",
+                flexShrink: 0,
+                whiteSpace: "nowrap"
               }}
               onMouseEnter={e => e.currentTarget.style.background = "rgba(200,145,42,0.22)"}
               onMouseLeave={e => e.currentTarget.style.background = "rgba(200,145,42,0.14)"}
             >
               <span style={{ fontSize: 13 }}>💱</span>
-              <span>{company.currencySymbol || "₦"} {company.currency || "NGN"}</span>
+              <span>{isMobile ? (company.currency || "NGN") : `${company.currencySymbol || "₦"} ${company.currency || "NGN"}`}</span>
               {!isMobile && <span style={{ fontSize: 10.5, opacity: 0.8, marginLeft: 2 }}>· Convert</span>}
             </button>
-            {trialExpiryText && (
+            {trialExpiryText && !isMobile && (
               <div style={{
                 background: "#FFF1F1",
                 border: "1px solid #FFCDCD",
@@ -1116,7 +1123,8 @@ export default function App() {
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
-                boxShadow: "0 2px 4px rgba(176,58,46,0.05)"
+                boxShadow: "0 2px 4px rgba(176,58,46,0.05)",
+                whiteSpace: "nowrap"
               }}>
                 <span>⏳</span>
                 <span>{trialExpiryText}</span>
@@ -1125,11 +1133,12 @@ export default function App() {
             <button
               onClick={handleLogout}
               title="Log Out"
+              className="bw-topbar-btn"
               style={{
                 background: "rgba(200,145,42,0.08)",
                 border: "1px solid rgba(200,145,42,0.25)",
                 borderRadius: 6,
-                padding: "6px 12px",
+                padding: isMobile ? "6px 8px" : "6px 12px",
                 color: gold,
                 fontSize: 12,
                 fontWeight: 500,
@@ -1137,18 +1146,19 @@ export default function App() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                transition: "all 0.15s"
+                transition: "all 0.15s",
+                flexShrink: 0
               }}
               onMouseEnter={e => e.currentTarget.style.background = "rgba(200,145,42,0.18)"}
               onMouseLeave={e => e.currentTarget.style.background = "rgba(200,145,42,0.08)"}
             >
-              <LogOut size={13} />
+              <LogOut size={14} />
               {!isMobile && <span>Log Out</span>}
             </button>
           </div>
         </div>
 
-        <div className="main-content" style={{ padding: isMobile ? "14px" : "24px 26px", flex: 1, overflowY: "auto", color: "var(--text)" }}>
+        <div className="main-content" style={{ padding: isMobile ? "12px" : "24px 26px", flex: 1, overflowY: "auto", overflowX: "hidden", color: "var(--text)" }}>
           {loading ? <Spinner /> :
             <Suspense fallback={<Spinner />}>
               {view === "dashboard" && (

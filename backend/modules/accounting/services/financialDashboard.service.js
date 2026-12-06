@@ -89,37 +89,54 @@ class FinancialDashboardService {
         const netProfitThisMonth = parseFloat((grossProfitThisMonth - operatingExpensesThisMonth).toFixed(2));
 
         // ══════════════════════════════════════════════════════════════════════════
-        // METRIC 3: Paid for and not delivered (balance on Customer Deposits 2120)
+        // METRIC 3 & Live Balances: Single aggregated GROUP BY query instead of 4 sequential full-ledger scans
         // ══════════════════════════════════════════════════════════════════════════
         let paidForAndNotDelivered = 0;
-        try {
-            const depositLedger = await journalService.getAccountLedger(tenantId, '2120');
-            paidForAndNotDelivered = depositLedger.endingBalance;
-        } catch (e) {
-            paidForAndNotDelivered = 0;
-        }
-
-        // Live Balances on key operational accounts:
-        // Accounts Receivable (1120) - delivered cakes not yet paid for
         let accountsReceivableBalance = 0;
-        try {
-            const arLedger = await journalService.getAccountLedger(tenantId, '1120');
-            accountsReceivableBalance = arLedger.endingBalance;
-        } catch (e) {
-            accountsReceivableBalance = 0;
-        }
-
-        // Cash on Hand (1100) + Bank (1110)
-        let totalCashAndBank = 0;
         let cashOnHandBalance = 0;
         let bankBalance = 0;
+        let totalCashAndBank = 0;
+
         try {
-            const cashLedger = await journalService.getAccountLedger(tenantId, '1100');
-            cashOnHandBalance = cashLedger.endingBalance;
-            const bankLedger = await journalService.getAccountLedger(tenantId, '1110');
-            bankBalance = bankLedger.endingBalance;
-            totalCashAndBank = parseFloat((cashOnHandBalance + bankBalance).toFixed(2));
+            const targetCodes = ['1100', '1110', '1120', '2120'];
+            const targetAccounts = await prisma.account.findMany({
+                where: { tenantId, accountCode: { in: targetCodes } },
+                select: { id: true, accountCode: true }
+            });
+
+            if (targetAccounts.length > 0) {
+                const accountCodeById = new Map(targetAccounts.map(a => [a.id, a.accountCode]));
+                const sums = await prisma.journalLine.groupBy({
+                    by: ['accountId'],
+                    where: {
+                        tenantId,
+                        accountId: { in: targetAccounts.map(a => a.id) },
+                        journalEntry: { status: 'POSTED' }
+                    },
+                    _sum: { debit: true, credit: true }
+                });
+
+                for (const row of sums) {
+                    const code = accountCodeById.get(row.accountId);
+                    const debit = parseFloat((row._sum.debit || 0).toString());
+                    const credit = parseFloat((row._sum.credit || 0).toString());
+                    if (code === '2120') {
+                        // Liability: credit-normal
+                        paidForAndNotDelivered = parseFloat((credit - debit).toFixed(2));
+                    } else if (code === '1120') {
+                        // Asset: debit-normal
+                        accountsReceivableBalance = parseFloat((debit - credit).toString() ? (debit - credit).toFixed(2) : '0');
+                    } else if (code === '1100') {
+                        cashOnHandBalance = parseFloat((debit - credit).toFixed(2));
+                    } else if (code === '1110') {
+                        bankBalance = parseFloat((debit - credit).toFixed(2));
+                    }
+                }
+                totalCashAndBank = parseFloat((cashOnHandBalance + bankBalance).toFixed(2));
+            }
         } catch (e) {
+            paidForAndNotDelivered = 0;
+            accountsReceivableBalance = 0;
             totalCashAndBank = 0;
         }
 

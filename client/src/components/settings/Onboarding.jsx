@@ -1388,7 +1388,7 @@ Return ONLY valid JSON in this exact structure with no markdown code fences or c
   const pct = Math.round(((step - 1) / 5) * 100)
 
   return (
-    <div style={{ minHeight: "100vh", background: "#F4EEE4", display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center", padding: 24, fontFamily: "'DM Sans', sans-serif" }}>
+    <div className="bw-onboarding-wrap" style={{ minHeight: "100dvh", background: "#F4EEE4", display: "flex", alignItems: "center", justifyItems: "center", justifyContent: "center", padding: 24, fontFamily: "'DM Sans', sans-serif" }}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap');
         * { box-sizing: border-box }
@@ -1402,7 +1402,7 @@ Return ONLY valid JSON in this exact structure with no markdown code fences or c
         }
       `}</style>
 
-      <div style={{ width: "100%", maxWidth: 540, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 16, padding: "30px 28px", boxShadow: "0 8px 30px rgba(41,22,8,0.06)" }}>
+      <div className="bw-onboarding-card" style={{ width: "100%", maxWidth: 540, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 16, padding: "30px 28px", boxShadow: "0 8px 30px rgba(41,22,8,0.06)" }}>
 
         {/* Top Header Bar for Back / Skip */}
         {(onBack || onSkip) && (
@@ -1650,7 +1650,7 @@ Return ONLY valid JSON in this exact structure with no markdown code fences or c
               </Btn>
             </div>
 
-            <div style={{ overflowY: "auto", maxHeight: 260, border: "1px solid var(--border)", borderRadius: 10, marginBottom: 16 }}>
+            <div className="bw-table-wrap" style={{ overflowY: "auto", overflowX: "auto", maxHeight: 260, border: "1px solid var(--border)", borderRadius: 10, marginBottom: 16 }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: "#EDE5D6", position: "sticky", top: 0, zIndex: 10 }}>

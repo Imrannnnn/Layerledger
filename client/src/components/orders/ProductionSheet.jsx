@@ -1000,6 +1000,7 @@ export function ProductionSheet({ order, quote, inventory = [], recipes = [], on
             <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 12px' }}>
               Batch counts are shown unrounded (e.g. 12.89 batches means scale ingredients by 12.89). Batches are never rounded up, avoiding excess stock.
             </p>
+            <div className="bw-table-wrap">
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
               <thead>
                 <tr style={{ borderBottom: '1.5px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: 12 }}>
@@ -1022,6 +1023,7 @@ export function ProductionSheet({ order, quote, inventory = [], recipes = [], on
                 ))}
               </tbody>
             </table>
+            </div>
           </Card>
         </div>
       )}
@@ -1100,7 +1102,8 @@ export function ProductionSheet({ order, quote, inventory = [], recipes = [], on
                     </div>
                   </div>
 
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                  <div className="bw-table-wrap">
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: 11.5 }}>
                         <th style={{ padding: '6px 4px' }}>Ingredient</th>
@@ -1129,6 +1132,7 @@ export function ProductionSheet({ order, quote, inventory = [], recipes = [], on
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
                 </Card>
               );
             })}
@@ -1172,7 +1176,8 @@ export function ProductionSheet({ order, quote, inventory = [], recipes = [], on
                         </div>
                       </div>
 
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                      <div className="bw-table-wrap">
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                         <thead>
                           <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--muted)', fontSize: 11.5 }}>
                             <th style={{ padding: '6px 4px' }}>Ingredient</th>
@@ -1194,6 +1199,7 @@ export function ProductionSheet({ order, quote, inventory = [], recipes = [], on
                           ))}
                         </tbody>
                       </table>
+                      </div>
                     </Card>
                   ))}
                 </div>

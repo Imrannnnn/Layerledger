@@ -2222,7 +2222,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
               </div>
 
               {/* 4-column geometry row */}
-              <div style={{ display: "grid", gridTemplateColumns: tier.shape === "Sheet" ? "1.2fr 1fr 1fr 1fr 1fr" : "1.2fr 1.2fr 1.2fr 1.2fr", gap: 10, marginBottom: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : (tier.shape === "Sheet" ? "1.2fr 1fr 1fr 1fr 1fr" : "1.2fr 1.2fr 1.2fr 1.2fr"), gap: 10, marginBottom: 12 }}>
                 <div>
                   <label style={{ display: "block", fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79", marginBottom: 5 }}>
                     SHAPE
@@ -2381,90 +2381,124 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
 
               {/* Flavours list */}
               <div style={{ marginBottom: 6 }}>
-                <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 56px 86px 24px", gap: 8, alignItems: "center", marginBottom: 4, padding: "0 2px" }}>
-                  <span />
-                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79" }}>Recipe</span>
-                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79", textAlign: "center" }}>Layers</span>
-                  <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79", textAlign: "right" }}>Batter</span>
-                  <span />
-                </div>
+                {!isMobile && (
+                  <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 56px 86px 24px", gap: 8, alignItems: "center", marginBottom: 4, padding: "0 2px" }}>
+                    <span />
+                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79" }}>Recipe</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79", textAlign: "center" }}>Layers</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#9C8E79", textAlign: "right" }}>Batter</span>
+                    <span />
+                  </div>
+                )}
                 {tier.layers.map((l, li) => {
                   const gOne = layerBatterGrams(l.flavour, tier.size, tier.shape, tier.sizeB, eachH)
                   const layerQty = Number(l.qty) > 0 ? Number(l.qty) : 1
                   const totalRowGrams = gOne * layerQty
+                  const recipeSelect = (
+                    <select
+                      value={l.flavour}
+                      onChange={e => {
+                        const val = e.target.value
+                        updateItem(item.id, it => ({
+                          ...it,
+                          tiers: it.tiers.map(t => t.id === tier.id ? {
+                            ...t,
+                            layers: t.layers.map(layer => layer.id === l.id ? { ...layer, flavour: val } : layer)
+                          } : t)
+                        }))
+                      }}
+                      style={{ background: "#241F1A", border: "1px solid #3B332A", borderRadius: 8, color: "#FAF4EB", padding: "10px 12px", fontSize: 14, width: "100%", outline: "none", minWidth: 0, flex: 1 }}
+                    >
+                      <option value="">— Select cake recipe —</option>
+                      {(layerRecipes.length > 0 ? layerRecipes : allRecipes).map(r => (
+                        <option key={r.id} value={r.name}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  )
+                  const qtyInput = (
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={l.qty === undefined ? 1 : l.qty}
+                      onChange={e => {
+                        const raw = e.target.value
+                        const val = raw === "" ? "" : Math.max(1, parseInt(raw) || 1)
+                        updateItem(item.id, it => ({
+                          ...it,
+                          tiers: it.tiers.map(t => t.id === tier.id ? updateTierGeometry(t, {
+                            layers: t.layers.map(layer => layer.id === l.id ? { ...layer, qty: val } : layer)
+                          }) : t)
+                        }))
+                      }}
+                      style={{ background: "#241F1A", border: "1px solid #3B332A", borderRadius: 8, color: "#FAF4EB", padding: "10px 6px", fontSize: 14, textAlign: "center", width: isMobile ? 64 : "100%", outline: "none" }}
+                    />
+                  )
+                  const gramsLabel = (
+                    <div
+                      style={{
+                        textAlign: "right",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: "#E2C481",
+                        fontVariantNumeric: "tabular-nums",
+                        whiteSpace: "nowrap"
+                      }}
+                      title={l.flavour ? (layerQty > 1 ? `${gOne.toLocaleString()} g/layer × ${layerQty} layers` : `${gOne.toLocaleString()} g`) : ""}
+                    >
+                      {l.flavour && totalRowGrams > 0 ? `${totalRowGrams.toLocaleString()} g` : "—"}
+                    </div>
+                  )
+                  const removeBtn = tier.layers.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateItem(item.id, it => ({
+                          ...it,
+                          tiers: it.tiers.map(t => t.id === tier.id ? updateTierGeometry(t, {
+                            layers: t.layers.filter(layer => layer.id !== l.id)
+                          }) : t)
+                        }))
+                      }}
+                      style={{ background: "transparent", border: "none", color: "#9C8E79", fontSize: 16, cursor: "pointer", padding: "0 4px", textAlign: "center" }}
+                    >
+                      ✕
+                    </button>
+                  ) : <span style={{ width: 24 }} />
+
+                  if (isMobile) {
+                    return (
+                      <div key={l.id || li} style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10, padding: "8px 10px", background: "rgba(255,255,255,0.03)", borderRadius: 8, border: "1px solid #3B332A" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "#9C8E79", flexShrink: 0 }}>F{li + 1}</span>
+                          {recipeSelect}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ fontSize: 11, color: "#9C8E79" }}>Layers:</span>
+                            {qtyInput}
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            {gramsLabel}
+                            {removeBtn}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  }
+
                   return (
                     <div key={l.id || li} style={{ display: "grid", gridTemplateColumns: "32px 1fr 56px 86px 24px", gap: 8, alignItems: "center", marginBottom: 8 }}>
                       <span style={{ fontSize: 12.5, fontWeight: 600, color: "#9C8E79" }}>
                         F{li + 1}
                         <span style={{ display: "none" }}> (L{li + 1})</span>
                       </span>
-                      <select
-                        value={l.flavour}
-                        onChange={e => {
-                          const val = e.target.value
-                          updateItem(item.id, it => ({
-                            ...it,
-                            tiers: it.tiers.map(t => t.id === tier.id ? {
-                              ...t,
-                              layers: t.layers.map(layer => layer.id === l.id ? { ...layer, flavour: val } : layer)
-                            } : t)
-                          }))
-                        }}
-                        style={{ background: "#241F1A", border: "1px solid #3B332A", borderRadius: 8, color: "#FAF4EB", padding: "10px 12px", fontSize: 14, width: "100%", outline: "none" }}
-                      >
-                        <option value="">— Select cake recipe —</option>
-                        {(layerRecipes.length > 0 ? layerRecipes : allRecipes).map(r => (
-                          <option key={r.id} value={r.name}>
-                            {r.name}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={l.qty === undefined ? 1 : l.qty}
-                        onChange={e => {
-                          const raw = e.target.value
-                          const val = raw === "" ? "" : Math.max(1, parseInt(raw) || 1)
-                          updateItem(item.id, it => ({
-                            ...it,
-                            tiers: it.tiers.map(t => t.id === tier.id ? updateTierGeometry(t, {
-                              layers: t.layers.map(layer => layer.id === l.id ? { ...layer, qty: val } : layer)
-                            }) : t)
-                          }))
-                        }}
-                        style={{ background: "#241F1A", border: "1px solid #3B332A", borderRadius: 8, color: "#FAF4EB", padding: "10px 6px", fontSize: 14, textAlign: "center", width: "100%", outline: "none" }}
-                      />
-                      <div
-                        style={{
-                          textAlign: "right",
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: "#E2C481",
-                          fontVariantNumeric: "tabular-nums",
-                          whiteSpace: "nowrap"
-                        }}
-                        title={l.flavour ? (layerQty > 1 ? `${gOne.toLocaleString()} g/layer × ${layerQty} layers` : `${gOne.toLocaleString()} g`) : ""}
-                      >
-                        {l.flavour && totalRowGrams > 0 ? `${totalRowGrams.toLocaleString()} g` : "—"}
-                      </div>
-                      {tier.layers.length > 1 ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updateItem(item.id, it => ({
-                              ...it,
-                              tiers: it.tiers.map(t => t.id === tier.id ? updateTierGeometry(t, {
-                                layers: t.layers.filter(layer => layer.id !== l.id)
-                              }) : t)
-                            }))
-                          }}
-                          style={{ background: "transparent", border: "none", color: "#9C8E79", fontSize: 16, cursor: "pointer", padding: "0 4px", textAlign: "center" }}
-                        >
-                          ✕
-                        </button>
-                      ) : <span style={{ width: 24 }} />}
+                      {recipeSelect}
+                      {qtyInput}
+                      {gramsLabel}
+                      {removeBtn}
                     </div>
                   )
                 })}
@@ -3597,7 +3631,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
               </select>
 
               {/* 4 live pan summary chips */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, margin: "10px 0" }}>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(4, 1fr)", gap: 8, margin: "10px 0" }}>
                 <div style={{ background: "var(--cream, #FAF6EC)", border: "1px solid var(--cream-line, #E3D6B3)", borderRadius: 9, padding: "8px 10px", textAlign: "center" }}>
                   <div style={{ fontSize: 9.5, textTransform: "uppercase", color: "var(--muted)", fontWeight: 700, letterSpacing: ".04em" }}>Slices a slab gives</div>
                   <div style={{ fontSize: 16, fontWeight: 700, color: "var(--gold)", fontFamily: "'Playfair Display',serif" }}>{pGeom.slicesPerSlab}</div>
@@ -4654,7 +4688,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
                 if (picked) selectClient(picked)
               }}
             >
-              <option value="">Choose saved client ({savedClients.length})...</option>
+              <option value="">Choose saved client...</option>
               {savedClients.map(c => {
                 const spec = parseSpecialDate(c.birthday)
                 return (
@@ -5042,7 +5076,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, textAlign: "center" }}>
               What item are you adding?
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr 1fr", gap: 10 }}>
               <button
                 onClick={() => addItem("cake")}
                 style={{

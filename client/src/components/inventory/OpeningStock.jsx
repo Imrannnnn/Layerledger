@@ -1535,7 +1535,7 @@ Return ONLY valid JSON:
               <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "var(--muted)", marginBottom: 6 }}>
                 Unit Cost Pricing Mode
               </label>
-              <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+              <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                 <Btn
                   small
                   variant={calcMode === "manual" ? "primary" : "outline"}

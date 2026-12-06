@@ -319,7 +319,7 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
               <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.8, color: "var(--muted)", fontWeight: 600, marginBottom: 8 }}>
                 What you'll set up:
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 12, color: "var(--text)" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8, fontSize: 12, color: "var(--text)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Check size={14} color="#357A52" /> <span>Bakery Branding & Logo</span>
                 </div>
@@ -335,7 +335,7 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Btn 
                 full 
                 onClick={() => {
@@ -560,14 +560,33 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
       {user?.role === "owner" && (
         <div style={{ marginBottom: 16 }}>
           {/* Top Row: The 3 Core Foundation Metrics */}
-          <div style={{ marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, color: "var(--gold)" }}>
               BakeWealth Foundation Metrics — General Ledger
             </span>
-            <div style={{ display: "flex", gap: 10, fontSize: 11.5 }}>
-              <span onClick={() => setView("pandl")} style={{ color: "var(--gold)", cursor: "pointer", fontWeight: 600 }}>P&L Statement →</span>
-              <span onClick={() => setView("balance")} style={{ color: "var(--gold)", cursor: "pointer", fontWeight: 600 }}>Balance Sheet →</span>
-              <span onClick={() => setView("ledger")} style={{ color: "var(--gold)", cursor: "pointer", fontWeight: 600 }}>General Ledger →</span>
+            <div style={{ display: "flex", gap: 6, fontSize: 11.5, flexWrap: "wrap" }}>
+              {[
+                { label: "P&L Statement →", view: "pandl" },
+                { label: "Balance Sheet →", view: "balance" },
+                { label: "General Ledger →", view: "ledger" },
+              ].map(link => (
+                <span
+                  key={link.view}
+                  onClick={() => setView(link.view)}
+                  style={{
+                    color: "var(--gold)",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    background: "rgba(200,145,42,0.08)",
+                    border: "1px solid rgba(200,145,42,0.28)",
+                    borderRadius: 6,
+                    padding: "4px 9px",
+                    whiteSpace: "nowrap"
+                  }}
+                >
+                  {link.label}
+                </span>
+              ))}
             </div>
           </div>
 
@@ -664,7 +683,7 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
             gap: 14
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 260, flex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: "min(240px, 100%)", flex: 1 }}>
             <div
               style={{
                 width: 42,
@@ -813,7 +832,7 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
             )}
 
             {/* Grid of secondary actions */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
               {[
                 { label: "Production List", view: "prodlist", icon: Calendar, bg: "#F8F3EA", border: "1px solid var(--border)" },
                 { label: "Shopping List", view: "shopping", icon: ShoppingCart, bg: "#F8F3EA", border: "1px solid var(--border)" },

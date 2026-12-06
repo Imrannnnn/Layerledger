@@ -980,7 +980,7 @@ export function SuperAdminDashboard() {
                 <label style={{ fontSize: 12, fontWeight: 600, color: "var(--text)", display: "block", marginBottom: 6 }}>
                   Select Premium Access Duration:
                 </label>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
                   {[
                     { label: "1 Day", val: 1 },
                     { label: "2 Days (Recommended)", val: 2 },

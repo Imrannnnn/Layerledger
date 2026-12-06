@@ -127,7 +127,7 @@ export function ShoppingList({ inventory, setInventory, company }) {
   return (
     <div>
       <SHead title="Shopping List" sub="Auto-generated ingredients list needing restock based on minimum alert levels" />
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 0.8fr", gap: 16, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: 16, alignItems: "start" }}>
         
         {/* Left Card: List of low-stock items with Suggested Qty, Est Cost & Mark as Purchased Action */}
         <Card>

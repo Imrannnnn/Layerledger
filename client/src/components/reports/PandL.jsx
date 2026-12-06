@@ -256,7 +256,7 @@ export function PandL({ productions, expenses, company }) {
       </div>
 
       {/* SUMMARY CARDS */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 20 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10, marginBottom: 20 }}>
         {[
           { l: "Revenue (Delivered)", v: fmt(revenue), c: gold },
           { l: "Gross Margin", v: grossMargin + "%", c: grossMargin >= 50 ? "#357A52" : "#B03A2E" },

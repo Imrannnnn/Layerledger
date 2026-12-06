@@ -16,9 +16,10 @@ function createPrismaClient() {
 
   const poolConfig = {
     connectionString: url,
-    max: isTest ? 3 : (process.env.PG_POOL_MAX ? parseInt(process.env.PG_POOL_MAX, 10) : 10),
+    max: isTest ? 3 : (process.env.PG_POOL_MAX ? parseInt(process.env.PG_POOL_MAX, 10) : 15),
     idleTimeoutMillis: isTest ? 1000 : 15000,
-    connectionTimeoutMillis: 20000,
+    connectionTimeoutMillis: 15000,
+    statement_timeout: isTest ? 30000 : 25000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000
   };
@@ -79,30 +80,32 @@ function createPrismaClient() {
   function getBackoffMs(err, attempt) {
     const msg = err?.message || '';
     const code = err?.code || '';
-    const isHighSeverity =
+    const isPoolFull =
       code === 'P1001' ||
       msg.includes('EMAXCONNSESSION') ||
       msg.includes('max clients reached') ||
       msg.includes("Can't reach database server");
-    return isHighSeverity ? 1000 * attempt : 300 * attempt;
+    // Short jittered backoff to avoid retry storms under high concurrency
+    const base = isPoolFull ? 250 : 100;
+    return base * attempt + Math.floor(Math.random() * 50);
   }
 
   const adapter = new PrismaPg(pool);
   const baseClient = new PrismaClient({
     adapter,
     transactionOptions: {
-      maxWait: 15000,
-      timeout: 30000
+      maxWait: 10000,
+      timeout: 25000
     }
   });
 
-  // Auto-retry transient connection drops (e.g. compute wake-up, network drops, pgBouncer disconnects, session pool limit spikes)
+  // Auto-retry transient connection drops (max 2 attempts to avoid retry storms under load)
   const client = baseClient.$extends({
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
           let attempts = 0;
-          const maxAttempts = 4;
+          const maxAttempts = 2;
           while (attempts < maxAttempts) {
             try {
               return await query(args);
@@ -124,12 +127,12 @@ function createPrismaClient() {
     }
   });
 
-  // Resilient interactive transactions with auto-retry on transient disconnects/pool spikes
+  // Resilient interactive transactions with bounded auto-retry
   const origTransaction = client.$transaction ? client.$transaction.bind(client) : baseClient.$transaction.bind(baseClient);
   client.$transaction = async (arg, options) => {
     if (typeof arg === 'function') {
       let attempts = 0;
-      const maxTxAttempts = 3;
+      const maxTxAttempts = 2;
       while (attempts < maxTxAttempts) {
         try {
           return await origTransaction(arg, options);
