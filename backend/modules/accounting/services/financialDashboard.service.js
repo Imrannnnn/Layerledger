@@ -7,7 +7,6 @@
  */
 
 const prisma = require('../../../prisma');
-const journalService = require('./journal.service');
 
 class FinancialDashboardService {
     /**

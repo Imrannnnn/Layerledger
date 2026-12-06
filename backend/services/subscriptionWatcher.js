@@ -24,8 +24,9 @@ class SubscriptionWatcher {
             let alertedCount = 0;
             let cursor = undefined;
             const batchSize = 100;
+            let hasMore = true;
 
-            while (true) {
+            while (hasMore) {
                 const tenants = await prisma.tenant.findMany({
                     take: batchSize,
                     ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
@@ -91,7 +92,7 @@ class SubscriptionWatcher {
                     }
                 }
 
-                if (tenants.length < batchSize) break;
+                hasMore = tenants.length === batchSize;
             }
 
             return { checkedCount, alertedCount };

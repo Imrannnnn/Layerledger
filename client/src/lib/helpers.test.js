@@ -21,7 +21,6 @@ import {
   getAppCurrency,
   setAppCurrency,
   getCurrencySymbol,
-  getExchangeRate,
   convertCurrency,
   formatCurrencyAmount
 } from './helpers';
