@@ -83,7 +83,7 @@ describe('Phase 10: Frontend Accounting Interface Integration', () => {
     expect(container.textContent).toContain('Cash Received')
     expect(container.textContent).toContain('Revenue')
     expect(container.textContent).toContain('Paid & Not Delivered')
-    expect(container.textContent).toContain('Customer Deposits')
+    expect(container.textContent).toContain('Deposits Held')
     expect(container.textContent).not.toContain('Acct 2120')
     expect(container.textContent).not.toContain('Accts 1100 + 1110')
   })

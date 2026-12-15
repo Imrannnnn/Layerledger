@@ -358,7 +358,7 @@ describe("ReceiptScanner Alias System", () => {
         description: "Receipt — Delivery",
         amount: 2500,
         category: "Delivery",
-        source: "receipt"
+        source: "manual"
       })
     ])
 
