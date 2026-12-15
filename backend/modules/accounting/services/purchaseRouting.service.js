@@ -11,6 +11,7 @@ const postingService = require('./posting.service');
 const reversalService = require('./reversal.service');
 const chartOfAccountsService = require('./chartOfAccounts.service');
 const { DEFAULT_CAPITALISATION_THRESHOLD, DEFAULT_USEFUL_LIFE_MONTHS } = require('../accounting.constants');
+const { formatPurchaseLabel, formatEntrySourceTag } = require('../utils/descriptionFormatter');
 
 class PurchaseRoutingService {
     /**
@@ -253,24 +254,26 @@ class PurchaseRoutingService {
                 });
             }
 
+            const purchaseLabel = formatPurchaseLabel(purchase);
+            const sourceTag = formatEntrySourceTag(options.entrySource || (purchase.receiptUrl ? 'scanned_receipt' : null));
             const postResult = await postingService.postJournalEntry({
                 tenantId,
                 entryDate: purchase.date || new Date(),
                 sourceType: 'purchase',
                 sourceId: purchase.id,
-                memo: `Purchase: ${purchase.supplier || 'Vendor'} - ${purchase.notes || 'Goods/Services'}`,
+                memo: `Purchase: ${purchase.supplier || 'Vendor'} - ${purchase.notes || 'Goods/Services'}${sourceTag}`,
                 lines: [
                     {
                         accountCode: classification.accountCode,
                         debit: amount,
                         credit: 0,
-                        description: `Purchase of ${purchase.notes || 'Supplies'}`
+                        description: `Purchase of ${purchase.notes || 'Supplies'}${sourceTag}`
                     },
                     {
                         accountCode: creditAccountCode,
                         debit: 0,
                         credit: amount,
-                        description: `Payment for purchase ${purchase.id}`
+                        description: `Payment for ${purchaseLabel}${sourceTag}`
                     }
                 ]
             }, tx);
@@ -318,24 +321,27 @@ class PurchaseRoutingService {
                 creditAccountCode = '2100';
             }
 
+            const expSourceTag = formatEntrySourceTag(
+                options.entrySource || (expense.source === 'receipt' ? 'scanned_receipt' : expense.source === 'manual' ? 'manual_entry' : null)
+            );
             const postResult = await postingService.postJournalEntry({
                 tenantId,
                 entryDate: expense.date || new Date(),
                 sourceType: 'expense',
                 sourceId: expense.id,
-                memo: `Expense: ${expense.category} - ${expense.description || ''}`.trim(),
+                memo: `Expense: ${expense.category} - ${expense.description || ''}${expSourceTag}`.trim(),
                 lines: [
                     {
                         accountCode: debitAccountCode,
                         debit: amount,
                         credit: 0,
-                        description: expense.description || expense.category
+                        description: `${expense.description || expense.category}${expSourceTag}`
                     },
                     {
                         accountCode: creditAccountCode,
                         debit: 0,
                         credit: amount,
-                        description: `Payment for ${expense.category}`
+                        description: `Payment for ${expense.category}${expSourceTag}`
                     }
                 ]
             }, tx);

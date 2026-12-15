@@ -45,6 +45,11 @@ export async function fetchDashboardMetrics(params = {}) {
   return request(`/api/accounting/reports/dashboard${query ? `?${query}` : ''}`);
 }
 
+export async function fetchDashboardBreakdown(params = {}) {
+  const query = new URLSearchParams(params).toString();
+  return request(`/api/accounting/reports/dashboard/breakdown${query ? `?${query}` : ''}`);
+}
+
 export async function fetchProfitLoss(params = {}) {
   const query = new URLSearchParams(params).toString();
   return request(`/api/accounting/reports/profit-loss${query ? `?${query}` : ''}`);

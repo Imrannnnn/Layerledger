@@ -546,6 +546,18 @@ const getDashboardMetrics = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    Get full itemized breakdown for a specific dashboard metric
+ * @route   GET /api/accounting/reports/dashboard/breakdown
+ * @access  Private
+ */
+const getDashboardMetricBreakdown = asyncHandler(async (req, res) => {
+    const tenantId = req.user.tenantId;
+    const metric = String(req.query.metric || 'cash_received');
+    const report = await financialDashboardService.getMetricBreakdown(tenantId, metric, req.query);
+    res.json(report);
+});
+
+/**
  * @desc    Preview calculated opening balances as of cut-over date
  * @route   GET /api/accounting/migration/preview
  * @access  Private (Owner only)
@@ -612,6 +624,7 @@ module.exports = {
     getCashFlowReport,
     getTrialBalanceReport,
     getDashboardMetrics,
+    getDashboardMetricBreakdown,
     getOpeningBalancesPreview,
     migrateOpeningBalances
 };

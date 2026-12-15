@@ -33,11 +33,13 @@ export function DummyPaymentGatewayModal({
   onPaymentSuccess
 }) {
   const paystackPublicKey = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || ""
-  const isLiveMode = Boolean(paystackPublicKey && paystackPublicKey.startsWith("pk_live_"))
+  const isLocalHost = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  const forceDummyMode = import.meta.env.VITE_PAYMENT_MODE === "dummy" || (isLocalHost && import.meta.env.VITE_ALLOW_LIVE_PAYSTACK !== "true")
+  const isLiveMode = !forceDummyMode && Boolean(paystackPublicKey && paystackPublicKey.startsWith("pk_live_"))
   const baseAmount = Number(amount) || 0
   const gatewayFee = calculatePaystackFee(baseAmount)
   const totalWithFee = Math.round((baseAmount + gatewayFee) * 100) / 100
-  const [channel, setChannel] = useState("paystack")
+  const [channel, setChannel] = useState(forceDummyMode ? "card" : "paystack")
   const [cardNumber, setCardNumber] = useState("4084 •••• •••• 4081")
   const [cardExpiry, setCardExpiry] = useState("09/28")
   const [cardCvv, setCardCvv] = useState("321")
@@ -78,7 +80,7 @@ export function DummyPaymentGatewayModal({
     setProcessing(true)
     setErrorMessage("")
 
-    if ((isLiveMode || channel === "paystack") && import.meta.env?.VITE_API_URL) {
+    if (!forceDummyMode && (isLiveMode || channel === "paystack") && import.meta.env?.VITE_API_URL) {
       try {
         let resType = resourceType
         let resId = resourceId

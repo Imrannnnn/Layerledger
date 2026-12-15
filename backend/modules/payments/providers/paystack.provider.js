@@ -28,6 +28,16 @@ class PaystackProvider extends PaymentProviderInterface {
             throw error;
         }
 
+        if (
+            this.secretKey.startsWith('sk_live_') &&
+            process.env.NODE_ENV !== 'production' &&
+            process.env.ALLOW_LIVE_PAYSTACK_IN_DEV !== 'true'
+        ) {
+            const error = new Error('Live Paystack key (sk_live_) is blocked outside production. Use sk_test_ keys or Dummy mode for testing.');
+            error.code = ERROR_CODES.AUTHORIZATION_ERROR;
+            throw error;
+        }
+
         const url = `${this.baseUrl}${endpoint}`;
         const headers = {
             'Authorization': `Bearer ${this.secretKey}`,

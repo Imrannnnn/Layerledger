@@ -195,7 +195,8 @@ const createPurchase = asyncHandler(async (req, res) => {
             accountCode: req.body.accountCode,
             paymentMethod: req.body.paymentMethod,
             usefulLifeMonths: req.body.usefulLifeMonths,
-            useType: req.body.useType
+            useType: req.body.useType,
+            entrySource: req.body.entrySource
         }, tx);
 
         return purchase;

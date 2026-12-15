@@ -49,18 +49,25 @@ class SubscriptionWatcher {
                     const settings = tenant.settings || {};
                     const effective = getEffectivePlan(tenant);
 
-                    // Only paid plans can expire
-                    if (effective.rawPlan !== 'standard' && effective.rawPlan !== 'premium') {
+                    // Only active (non-expired) paid plans with a future expiration date can receive expiring-soon reminders
+                    if (
+                        effective.isExpired ||
+                        !effective.planExpiresAt ||
+                        (effective.rawPlan !== 'standard' && effective.rawPlan !== 'premium')
+                    ) {
                         continue;
                     }
 
                     checkedCount++;
                     const daysRemaining = effective.daysRemaining;
 
-                    // Check if plan is expiring within threshold and not yet alerted today
-                    if (daysRemaining !== null && daysRemaining <= thresholdDays && daysRemaining >= 0) {
-                        if (settings.lastExpiryWarningDate === todayStr) {
-                            continue; // Already notified today
+                    // Send at most one expiring-soon reminder per subscription cycle while > 0 days remain
+                    if (daysRemaining !== null && daysRemaining > 0 && daysRemaining <= thresholdDays) {
+                        if (
+                            settings.lastExpiryWarningDate === todayStr ||
+                            settings.lastExpiryWarningForExpiresAt === effective.planExpiresAt
+                        ) {
+                            continue; // Already notified for this expiry cycle or today
                         }
 
                         const owner = tenant.users[0];
@@ -76,13 +83,14 @@ class SubscriptionWatcher {
                             renewalUrl: `${emailService.getAppUrl()}/settings?tab=subscription`
                         });
 
-                        // Update settings to remember warning was sent
+                        // Update settings to remember warning was sent for this expiration date
                         await prisma.tenant.update({
                             where: { id: tenant.id },
                             data: {
                                 settings: {
                                     ...settings,
-                                    lastExpiryWarningDate: todayStr
+                                    lastExpiryWarningDate: todayStr,
+                                    lastExpiryWarningForExpiresAt: effective.planExpiresAt
                                 }
                             }
                         });

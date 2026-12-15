@@ -337,8 +337,7 @@ export function GeneralLedgerView({ company }) {
                         <td style={{ padding: "9px 12px" }}>
                           <div style={{ fontWeight: 600 }}>{line.memo || line.journalMemo || "Journal Entry"}</div>
                           <div style={{ fontSize: 11, color: "var(--muted)", display: "flex", gap: 6 }}>
-                            <span>Type: {line.sourceType}</span>
-                            {line.sourceId && <span>ID: {line.sourceId.slice(0, 8)}...</span>}
+                            <span>Source: {line.sourceLabel || String(line.sourceType || "System").replace(/_/g, " ")}</span>
                           </div>
                         </td>
                         <td style={{ padding: "9px 12px", textAlign: "right", color: line.debit > 0 ? "#1D6B40" : "var(--muted)", fontWeight: line.debit > 0 ? 600 : 400 }}>

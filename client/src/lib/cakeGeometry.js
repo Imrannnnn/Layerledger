@@ -264,7 +264,8 @@ export function coveringMass(areaIn2, thicknessMm, densityGPerCm3, wastePct = 0)
   const a = Math.max(0, Number(areaIn2) || 0);
   const mm = Math.max(0, Number(thicknessMm) || 0);
   const den = Math.max(0, Number(densityGPerCm3) || 0);
-  const was = Math.max(0, Number(wastePct) || 0);
+  const rawWas = Number(wastePct) || 0;
+  const was = rawWas > 1 ? rawWas / 100 : Math.max(0, rawWas);
   return a * CM2 * (mm / 10) * den * (1 + was);
 }
 
@@ -281,7 +282,8 @@ export function reverseThicknessMm(grams, areaIn2, densityGPerCm3, wastePct = 0)
   const g = Math.max(0, Number(grams) || 0);
   const a = Math.max(0, Number(areaIn2) || 0);
   const den = Math.max(0, Number(densityGPerCm3) || 0);
-  const was = Math.max(0, Number(wastePct) || 0);
+  const rawWas = Number(wastePct) || 0;
+  const was = rawWas > 1 ? rawWas / 100 : Math.max(0, rawWas);
   const denom = a * CM2 * den * (1 + was);
   if (denom <= 0) return 0;
   return (g / denom) * 10;

@@ -1586,7 +1586,8 @@ const syncPurchasesList = async (headers, localPurchases) => {
         price: Number(pur.price || 0),
         total: Number(pur.total || 0),
         cpu: Number(pur.cpu || 0),
-        stockAdded: Number(pur.stockAdded || 0)
+        stockAdded: Number(pur.stockAdded || 0),
+        ...(pur.entrySource ? { entrySource: pur.entrySource } : {})
       }
       if (sPur) {
         if (sPur.amount !== body.amount || sPur.supplier !== body.supplier || (sPur.notes || "") !== body.notes || sPur.itemId !== body.itemId || sPur.stockAdded !== body.stockAdded) {

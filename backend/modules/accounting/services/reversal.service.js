@@ -52,7 +52,7 @@ class ReversalService {
                 accountCode: line.account.accountCode,
                 debit: line.credit.toString(),
                 credit: line.debit.toString(),
-                description: `Reversal of ${original.entryNumber} line: ${line.description || original.memo || ''}`.trim()
+                description: `Reversal of ${original.entryNumber}: ${line.description || original.memo || ''}`.trim()
             }));
 
             const memo = `Reversal of ${original.entryNumber}${reason ? ` - Reason: ${reason}` : ''}`;

@@ -29,7 +29,7 @@ import {
   DEFAULT_COVERINGS_SEED,
   CM2
 } from "../../lib/cakeGeometry.js"
-import { loadCompany, loadLocal, saveLocal, loadQuotes, saveQuotes, loadClients, upsertClient, clearTempCalculatorState, checkPlanLimit, notifyPlanLimitReached } from "../../lib/data.js"
+import { loadCompany, loadLocal, saveLocal, loadQuotes, saveQuotes, loadClients, upsertClient, clearTempCalculatorState, checkPlanLimit, notifyPlanLimitReached, saveInventory, saveRecipes } from "../../lib/data.js"
 import { DECORATION_ITEMS } from "../../constants.js"
 import { Camera, Check, MessageCircle, ClipboardList, Calculator, Cake, Heart, CalendarHeart, Cookie, X, ChevronDown, ChevronUp, Plus, Trash2, Calendar, Clock, AlertTriangle, Crop, RotateCcw, FileText, Sparkles } from "lucide-react"
 import ImageCropperModal from "./ImageCropperModal.jsx"
@@ -664,8 +664,9 @@ function TierPhotoGallery({ tier, onUpdateTier, onPreview, tierNumber }) {
 const parseBirthdayMonth = (bStr = "") => parseSpecialDate(bStr).month
 const parseBirthdayDay = (bStr = "") => parseSpecialDate(bStr).day
 
-export function OrderCalculator({ inventory, recipes, settings, setView, company }) {
+export function OrderCalculator({ inventory, setInventory, recipes, setRecipes, settings, setView, company }) {
   const [converterModalOpen, setConverterModalOpen] = useState(false)
+  const [showDiagnostics, setShowDiagnostics] = useState(false)
   const currSym = getCurrencySymbol(company?.currencySymbol || company?.currency)
   const [panLib, setPanLib] = useState(() => getPanLibrary())
   useEffect(() => {
@@ -853,11 +854,15 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
   const coverFillCost = (type, grams) => {
     const numGrams = Number(grams) || 0
     if (!type || typeof type !== "string" || !type.trim() || numGrams <= 0) return 0
-    const r = recipes.find(x => (x.type === "covering" || !x.type) && x.name.toLowerCase() === type.trim().toLowerCase()) ||
-              recipes.find(x => (x.type === "covering" || !x.type) && x.name.toLowerCase().includes(type.trim().toLowerCase()))
+    const trimmed = type.trim().toLowerCase()
+    const isCovOrFill = (x) => !x.type || x.type === "covering" || x.type === "filling"
+    const r = recipes.find(x => isCovOrFill(x) && x.name.toLowerCase() === trimmed) ||
+              recipes.find(x => isCovOrFill(x) && x.name.toLowerCase().includes(trimmed))
     if (r) {
       const totalCost = (r.ing || []).reduce((s, ing) => { const it = inventory.find(x => x.id === ing.iid); return s + (it ? (Number(it.cost) || 0) * (Number(ing.qty) || 0) : 0) }, 0)
-      const batchGrams = +(r.batchWeight) || (r.ing || []).reduce((s, ing) => { const it = inventory.find(x => x.id === ing.iid); return s + (it?.unit === "kg" ? (Number(ing.qty) || 0) * 1000 : it?.unit === "g" ? (Number(ing.qty) || 0) : it?.unit === "L" || it?.unit === "l" ? (Number(ing.qty) || 0) * 1000 : 0) }, 0)
+      const summedIngGrams = (r.ing || []).reduce((s, ing) => { const it = inventory.find(x => x.id === ing.iid); const u = (it?.unit || "").toLowerCase(); return s + (u === "kg" || u === "l" ? (Number(ing.qty) || 0) * 1000 : (u === "g" || u === "ml") ? (Number(ing.qty) || 0) : 0) }, 0)
+      const rawBw = +(r.batchWeight) || 0
+      const batchGrams = rawBw > 0 ? rawBw : summedIngGrams
       if (batchGrams > 0) return (totalCost / batchGrams) * numGrams
     }
     const cpk = FALLBACK_CPK[type] || 3000
@@ -926,8 +931,9 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
   const getRecipeByName = (name) => {
     if (!name || typeof name !== "string") return null
     const trimmed = name.trim().toLowerCase()
-    return recipes.find(x => (x.type === "covering" || !x.type) && x.name.toLowerCase() === trimmed) ||
-           recipes.find(x => (x.type === "covering" || !x.type) && x.name.toLowerCase().includes(trimmed)) ||
+    const isCovOrFill = (x) => !x.type || x.type === "covering" || x.type === "filling"
+    return recipes.find(x => isCovOrFill(x) && x.name.toLowerCase() === trimmed) ||
+           recipes.find(x => isCovOrFill(x) && x.name.toLowerCase().includes(trimmed)) ||
            { name }
   }
 
@@ -941,11 +947,14 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
     else if (n.includes("caramel")) seed = DEFAULT_COVERINGS_SEED.cm
 
     const r = typeof typeNameOrRecipe === "object" && typeNameOrRecipe !== null ? typeNameOrRecipe : null
-    const density = Number(r?.density ?? r?.density_g_cm3 ?? r?.coverage?.density) || seed.density
-    const wastePct = Number(r?.waste_pct ?? r?.wastePct ?? r?.coverage?.wastePct) || seed.wastePct
-    const thickFill = Number(r?.thick_fill ?? r?.thick_fill_mm ?? r?.thickness?.fill ?? r?.thickMm) || seed.thickness.fill
-    const thickFinish = Number(r?.thick_finish ?? r?.thick_finish_mm ?? r?.thickness?.finish ?? r?.thickMm) || seed.thickness.finish
-    const thickCrumb = Number(r?.thick_crumb ?? r?.thick_crumb_mm ?? r?.thickness?.crumb) || seed.thickness.crumb
+    const rawDensity = Number(r?.densityGPerCm3 ?? r?.density_g_cm3 ?? r?.coverage?.density ?? r?.density) || seed.density
+    // Guard against batter density (~10.9 g/in³) accidentally stored in density on a covering recipe
+    const density = (rawDensity > 0 && rawDensity <= 5) ? rawDensity : seed.density
+    const rawWaste = Number(r?.waste_pct ?? r?.wastePct ?? r?.coverage?.wastePct)
+    const wastePct = Number.isFinite(rawWaste) && rawWaste >= 0 ? (rawWaste > 1 ? rawWaste / 100 : rawWaste) : seed.wastePct
+    const thickFill = Number(r?.thickFillMm ?? r?.thick_fill_mm ?? r?.thick_fill ?? r?.thickness?.fill ?? r?.thickMm) || seed.thickness.fill
+    const thickFinish = Number(r?.thickFinishMm ?? r?.thick_finish_mm ?? r?.thick_finish ?? r?.thickness?.finish ?? r?.thickMm) || seed.thickness.finish
+    const thickCrumb = Number(r?.thickCrumbMm ?? r?.thick_crumb_mm ?? r?.thick_crumb ?? r?.thickness?.crumb) || seed.thickness.crumb
 
     return { density, wastePct, thickFill, thickFinish, thickCrumb, seed }
   }
@@ -1042,6 +1051,19 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
     const newLayers = patch.layers !== undefined ? patch.layers : t.layers
     const hasValidSize = Number(newSize) > 0
 
+    let heightPatch = {}
+    if (patch.layers !== undefined) {
+      const oldTotalLayers = (t.layers || []).reduce((sum, l) => sum + (Number(l.qty) || 1), 0) || 1
+      const newTotalLayers = (newLayers || []).reduce((sum, l) => sum + (Number(l.qty) || 1), 0) || 1
+      const effectiveHeight = Number(patch.height !== undefined ? patch.height : t.height) > 0
+        ? Number(patch.height !== undefined ? patch.height : t.height)
+        : (Number(t.layerHeight) > 0 ? Number(t.layerHeight) * oldTotalLayers : oldTotalLayers * 2)
+      heightPatch = {
+        height: Number(effectiveHeight.toFixed(2)),
+        layerHeight: +(effectiveHeight / newTotalLayers).toFixed(2)
+      }
+    }
+
     const fillings = (patch.fillings !== undefined ? patch.fillings : t.fillings || []).map(f => {
       if (f.isManual || !f.type) return f
       if (!hasValidSize) return f
@@ -1057,6 +1079,7 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
     return {
       ...t,
       ...patch,
+      ...heightPatch,
       fillings,
       coverings
     }
@@ -1887,6 +1910,175 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
       pastryNotes
     };
   }, [items, inventory, recipes, decorations, packagingItems]);
+
+  // Diagnostic detector for abnormal filling, covering, or batter miscalculations
+  const pricingDiagnostics = useMemo(() => {
+    const issues = []
+    const seenRecipeIds = new Set()
+    const seenIngIds = new Set()
+
+    const inspectRecipe = (r, roleLabel) => {
+      if (!r || !r.id || seenRecipeIds.has(`${r.id}-${roleLabel}`)) return
+      seenRecipeIds.add(`${r.id}-${roleLabel}`)
+
+      const totalBatchCost = (r.ing || []).reduce((s, ing) => {
+        const it = inventory.find(x => x.id === ing.iid)
+        return s + (it ? (Number(it.cost) || 0) * (Number(ing.qty) || 0) : 0)
+      }, 0)
+
+      const summedIngGrams = (r.ing || []).reduce((s, ing) => {
+        const it = inventory.find(x => x.id === ing.iid)
+        const u = (it?.unit || "").toLowerCase()
+        return s + (u === "kg" || u === "l" ? (Number(ing.qty) || 0) * 1000 : (u === "g" || u === "ml") ? (Number(ing.qty) || 0) : 0)
+      }, 0)
+
+      const rawBw = Number(r.batchWeight) || 0
+      const effectiveGrams = roleLabel === "Batter"
+        ? (Number(r.cal_grams || r.calGrams) || rawBw || summedIngGrams)
+        : (rawBw > 0 ? rawBw : summedIngGrams)
+
+      const cpg = effectiveGrams > 0 ? totalBatchCost / effectiveGrams : 0
+
+      // 1. Detect tiny batchWeight (e.g. user entered "1" kg instead of "1000" g)
+      if (rawBw > 0 && rawBw < 50 && summedIngGrams >= 100) {
+        issues.push({
+          id: `bw-${r.id}`,
+          kind: "batch_weight",
+          recipeId: r.id,
+          recipeName: r.name,
+          roleLabel,
+          suggestedBatchWeight: Math.round(summedIngGrams),
+          title: `"${r.name}" batch weight is only ${rawBw} g`,
+          detail: `Ingredients total ${Math.round(summedIngGrams).toLocaleString()} g, so dividing ${fmt(totalBatchCost)} by ${rawBw} g makes cost ${fmt(Math.round(cpg * 1000))}/kg.`
+        })
+      }
+
+      // 2. Detect ingredient cost entered per pack/kg on a "g" or "ml" unit item
+      ;(r.ing || []).forEach(ing => {
+        const it = inventory.find(x => x.id === ing.iid)
+        if (!it || seenIngIds.has(it.id)) return
+        const u = (it.unit || "").toLowerCase().trim()
+        const unitCost = Number(it.cost) || 0
+        if ((u === "g" || u === "ml") && unitCost >= 50) {
+          seenIngIds.add(it.id)
+          issues.push({
+            id: `ing-${it.id}`,
+            kind: "unit_cost_gram",
+            itemId: it.id,
+            itemName: it.name,
+            unit: it.unit,
+            currentCost: unitCost,
+            suggestedCost: Number((unitCost / 1000).toFixed(2)),
+            recipeName: r.name,
+            roleLabel,
+            title: `"${it.name}" is ${fmt(unitCost)} per 1 ${it.unit}`,
+            detail: `Used in "${r.name}". Usually this means a 1kg/1L pack price (${fmt(unitCost)}) was entered for a single gram/ml (${u}).`
+          })
+        }
+      })
+
+      // 3. Detect extreme covering/filling thickness (> 25 mm) or wrong density (> 5 g/cm³)
+      if (roleLabel !== "Batter") {
+        const rawDens = Number(r.densityGPerCm3 ?? r.density_g_cm3 ?? r.density) || 0
+        if (rawDens > 5) {
+          issues.push({
+            id: `dens-${r.id}`,
+            kind: "covering_density",
+            recipeId: r.id,
+            recipeName: r.name,
+            roleLabel,
+            currentDensity: rawDens,
+            title: `"${r.name}" density is ${rawDens} g/cm³ (too high)`,
+            detail: `Coverings/fillings should be ~0.45–1.35 g/cm³ (Buttercream 0.90, Ganache 1.10, Fondant 1.35).`
+          })
+        }
+        const tFill = Number(r.thickFillMm ?? r.thick_fill_mm ?? r.thick_fill) || 0
+        const tFin = Number(r.thickFinishMm ?? r.thick_finish_mm ?? r.thick_finish) || 0
+        if (tFill > 25 || tFin > 25) {
+          issues.push({
+            id: `thick-${r.id}`,
+            kind: "covering_thickness",
+            recipeId: r.id,
+            recipeName: r.name,
+            roleLabel,
+            title: `"${r.name}" thickness is ${Math.max(tFill, tFin)} mm`,
+            detail: `Normal filling is ~4.5 mm and outside finish is ~4.9–8 mm. Check your calibration grams.`
+          })
+        }
+      }
+
+      // 4. General high cost-per-kg catch-all (> ₦50,000/kg) if no specific cause matched above
+      if (cpg > 50 && !issues.some(x => x.recipeId === r.id || x.recipeName === r.name)) {
+        issues.push({
+          id: `high-${r.id}-${roleLabel}`,
+          kind: "high_cpg",
+          recipeId: r.id,
+          recipeName: r.name,
+          roleLabel,
+          title: `"${r.name}" (${roleLabel}) costs ${fmt(Math.round(cpg * 1000))}/kg`,
+          detail: `Batch cost ${fmt(Math.round(totalBatchCost))} ÷ ${Math.round(effectiveGrams)} g = ${fmt(Math.round(cpg))}/g. Check ingredient quantities & unit costs in Master List.`
+        })
+      }
+    }
+
+    items.forEach(it => {
+      if (it.type !== "cake") return
+      ;(it.tiers || []).forEach(tier => {
+        ;(tier.layers || []).forEach(l => {
+          if (!l.flavour) return
+          const r = recipes.find(x => x.name.toLowerCase() === l.flavour.toLowerCase())
+          if (r) inspectRecipe(r, "Batter")
+        })
+        ;(tier.fillings || []).forEach(f => {
+          if (!f.type) return
+          const r = getRecipeByName(f.type)
+          if (r?.id) inspectRecipe(r, "Filling")
+        })
+        ;(tier.coverings || []).forEach(c => {
+          if (!c.type) return
+          const r = getRecipeByName(c.type)
+          if (r?.id) inspectRecipe(r, "Covering")
+        })
+      })
+      ;(it.fillings || []).forEach(f => {
+        if (!f.type) return
+        const r = getRecipeByName(f.type)
+        if (r?.id) inspectRecipe(r, "Filling")
+      })
+      const crumbType = typeof it.crumbCoat === "object" ? it.crumbCoat?.type : (it.crumbCoat || it.crumb)
+      const finishType = typeof it.outsideFinish === "object" ? it.outsideFinish?.type : (it.outsideFinish || it.finish)
+      if (crumbType && crumbType !== "None") {
+        const r = getRecipeByName(crumbType)
+        if (r?.id) inspectRecipe(r, "Crumb Coat")
+      }
+      if (finishType && finishType !== "None") {
+        const r = getRecipeByName(finishType)
+        if (r?.id) inspectRecipe(r, "Outside Finish")
+      }
+    })
+
+    return issues
+  }, [items, recipes, inventory])
+
+  const applyDiagnosticFix = (issue) => {
+    if (issue.kind === "unit_cost_gram" && typeof setInventory === "function") {
+      const nextInv = inventory.map(it => it.id === issue.itemId ? { ...it, cost: issue.suggestedCost } : it)
+      setInventory(nextInv)
+      saveInventory(nextInv)
+    } else if (issue.kind === "batch_weight" && typeof setRecipes === "function") {
+      const nextRecs = recipes.map(r => r.id === issue.recipeId ? { ...r, batchWeight: issue.suggestedBatchWeight } : r)
+      setRecipes(nextRecs)
+      saveRecipes(nextRecs)
+    } else if (issue.kind === "covering_density" && typeof setRecipes === "function") {
+      const nextRecs = recipes.map(r => r.id === issue.recipeId ? { ...r, densityGPerCm3: 0.90, density: 0.90 } : r)
+      setRecipes(nextRecs)
+      saveRecipes(nextRecs)
+    } else if (issue.kind === "covering_thickness" && typeof setRecipes === "function") {
+      const nextRecs = recipes.map(r => r.id === issue.recipeId ? { ...r, thickFillMm: 4.5, thickFinishMm: 4.9, thickCrumbMm: 1.0 } : r)
+      setRecipes(nextRecs)
+      saveRecipes(nextRecs)
+    }
+  }
 
   const cakePrice = (orderPurpose === "gift" || orderPurpose === "sample") ? 0 : (+salePrice || chargeAmount || suggestedPrice)
   const delivCharge = +deliveryCharge || 0
@@ -5482,6 +5674,87 @@ export function OrderCalculator({ inventory, recipes, settings, setView, company
                 </p>
               </div>
             </div>
+
+            {/* MISCALCULATION / CALIBRATION DIAGNOSTIC ALERT */}
+            {pricingDiagnostics.length > 0 && (
+              <div style={{ background: "#FFF4E5", border: "1.5px solid #F59E0B", borderRadius: 10, padding: "10px 12px", marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#92400E" }}>
+                    <AlertTriangle size={15} color="#D97706" style={{ flexShrink: 0 }} />
+                    <span>{pricingDiagnostics.length} Miscalculation{pricingDiagnostics.length > 1 ? "s" : ""} Detected</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDiagnostics(v => !v)}
+                    style={{ background: "#D97706", color: "#fff", border: "none", borderRadius: 6, padding: "4px 9px", fontSize: 11, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}
+                  >
+                    {showDiagnostics ? "Hide" : "Inspect & Fix"}
+                  </button>
+                </div>
+                {!showDiagnostics && (
+                  <div style={{ fontSize: 11, color: "#78350F", marginTop: 4, lineHeight: 1.4 }}>
+                    {pricingDiagnostics[0].title} — click <strong>Inspect & Fix</strong> to see why & correct it.
+                  </div>
+                )}
+                {showDiagnostics && (
+                  <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    {pricingDiagnostics.map(issue => (
+                      <div key={issue.id} style={{ background: "#fff", border: "1px solid #FDE68A", borderRadius: 8, padding: "8px 10px", fontSize: 11.5 }}>
+                        <div style={{ fontWeight: 700, color: "#92400E", marginBottom: 2 }}>{issue.title}</div>
+                        <div style={{ color: "#78350F", lineHeight: 1.4, marginBottom: 6 }}>{issue.detail}</div>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {issue.kind === "unit_cost_gram" && typeof setInventory === "function" && (
+                            <button
+                              type="button"
+                              onClick={() => applyDiagnosticFix(issue)}
+                              style={{ background: "#2D7A50", color: "#fff", border: "none", borderRadius: 5, padding: "4px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                            >
+                              Fix to {fmt(issue.suggestedCost)}/{issue.unit} (÷ 1,000)
+                            </button>
+                          )}
+                          {issue.kind === "batch_weight" && typeof setRecipes === "function" && (
+                            <button
+                              type="button"
+                              onClick={() => applyDiagnosticFix(issue)}
+                              style={{ background: "#2D7A50", color: "#fff", border: "none", borderRadius: 5, padding: "4px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                            >
+                              Set Batch Weight to {issue.suggestedBatchWeight} g
+                            </button>
+                          )}
+                          {issue.kind === "covering_density" && typeof setRecipes === "function" && (
+                            <button
+                              type="button"
+                              onClick={() => applyDiagnosticFix(issue)}
+                              style={{ background: "#2D7A50", color: "#fff", border: "none", borderRadius: 5, padding: "4px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                            >
+                              Reset Density to 0.90 g/cm³
+                            </button>
+                          )}
+                          {issue.kind === "covering_thickness" && typeof setRecipes === "function" && (
+                            <button
+                              type="button"
+                              onClick={() => applyDiagnosticFix(issue)}
+                              style={{ background: "#2D7A50", color: "#fff", border: "none", borderRadius: 5, padding: "4px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                            >
+                              Reset Thickness (4.5 / 4.9 mm)
+                            </button>
+                          )}
+                          {typeof setView === "function" && (
+                            <button
+                              type="button"
+                              onClick={() => setView("masterlist")}
+                              style={{ background: "transparent", color: "#92400E", border: "1px solid #F59E0B", borderRadius: 5, padding: "4px 8px", fontSize: 11, fontWeight: 600, cursor: "pointer" }}
+                            >
+                              Open Master List →
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* DETAILED COST BREAKDOWN (Itemized Table matching Artifact 1 & 2) */}
             <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginBottom: 12 }}>

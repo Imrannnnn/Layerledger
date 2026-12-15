@@ -23,7 +23,8 @@ const createPurchaseSchema = z.object({
         price: numField,
         total: numField,
         cpu: numField,
-        stockAdded: numField
+        stockAdded: numField,
+        entrySource: z.enum(['scanned_receipt', 'manual_entry']).optional().nullable()
     })
 });
 
@@ -40,7 +41,8 @@ const updatePurchaseSchema = z.object({
         price: numField,
         total: numField,
         cpu: numField,
-        stockAdded: numField
+        stockAdded: numField,
+        entrySource: z.enum(['scanned_receipt', 'manual_entry']).optional().nullable()
     })
 });
 

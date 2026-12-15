@@ -6,6 +6,7 @@
 
 const prisma = require('../../../prisma');
 const chartOfAccountsService = require('./chartOfAccounts.service');
+const { resolvePurchaseDescriptions, getSourceLabel } = require('../utils/descriptionFormatter');
 
 class JournalService {
     /**
@@ -110,6 +111,7 @@ class JournalService {
                 entryDate: entry.entryDate,
                 memo: entry.memo,
                 sourceType: entry.sourceType,
+                sourceLabel: getSourceLabel(entry.sourceType, entry.memo),
                 sourceId: entry.sourceId,
                 status: entry.status,
                 reversalOfId: entry.reversalOfId,
@@ -122,6 +124,18 @@ class JournalService {
                 lines
             };
         });
+
+        await resolvePurchaseDescriptions(
+            tenantId,
+            enrichedEntries,
+            entry => [entry.memo, ...entry.lines.map(l => l.description)],
+            (entry, transform) => {
+                entry.memo = transform(entry.memo);
+                for (const l of entry.lines) {
+                    l.description = transform(l.description);
+                }
+            }
+        );
 
         return {
             data: enrichedEntries,
@@ -250,12 +264,20 @@ class JournalService {
                 entryDate: line.journalEntry.entryDate,
                 memo: line.description || line.journalEntry.memo,
                 sourceType: line.journalEntry.sourceType,
+                sourceLabel: getSourceLabel(line.journalEntry.sourceType, line.journalEntry.memo, line.description),
                 sourceId: line.journalEntry.sourceId,
                 debit,
                 credit,
                 runningBalance
             };
         });
+
+        await resolvePurchaseDescriptions(
+            tenantId,
+            ledgerRows,
+            row => [row.memo],
+            (row, transform) => { row.memo = transform(row.memo); }
+        );
 
         return {
             account: {

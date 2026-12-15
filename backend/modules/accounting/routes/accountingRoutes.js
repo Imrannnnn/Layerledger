@@ -65,6 +65,7 @@ router.get('/reports/balance-sheet', accountingController.getBalanceSheetReport)
 router.get('/reports/cash-flow', accountingController.getCashFlowReport);
 router.get('/reports/trial-balance', accountingController.getTrialBalanceReport);
 router.get('/reports/dashboard', accountingController.getDashboardMetrics);
+router.get('/reports/dashboard/breakdown', accountingController.getDashboardMetricBreakdown);
 
 // Migration & Cut-Over Opening Balances routes
 router.get('/migration/preview', restrictTo('owner'), accountingController.getOpeningBalancesPreview);

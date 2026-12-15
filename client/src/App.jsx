@@ -105,6 +105,7 @@ const BalanceSheet = lazyRetry(() => import("./components/reports/BalanceSheet.j
 const MonthlyOverview = lazyRetry(() => import("./components/reports/MonthlyOverview.jsx").then(m => ({ default: m.MonthlyOverview })))
 const CashFlow = lazyRetry(() => import("./components/reports/CashFlow.jsx").then(m => ({ default: m.CashFlow })))
 const GeneralLedgerView = lazyRetry(() => import("./components/reports/GeneralLedgerView.jsx").then(m => ({ default: m.GeneralLedgerView })))
+const MetricBreakdown = lazyRetry(() => import("./components/reports/MetricBreakdown.jsx").then(m => ({ default: m.MetricBreakdown })))
 const ShoppingList = lazyRetry(() => import("./components/reports/ShoppingList.jsx").then(m => ({ default: m.ShoppingList })))
 const StockStatement = lazyRetry(() => import("./components/reports/StockStatement.jsx").then(m => ({ default: m.StockStatement })))
 const OpeningStock = lazyRetry(() => import("./components/inventory/OpeningStock.jsx").then(m => ({ default: m.OpeningStock })))
@@ -1197,7 +1198,7 @@ export default function App() {
               {view === "masterlist" && <MasterList inventory={inventory} setInventory={setInventory} recipes={recipes} setRecipes={setRecipes} productions={productions} user={currentUser} setView={setViewWithSync} company={company} />}
               {view === "stockadjust" && <StockAdjustment inventory={inventory} setInventory={setInventory} setView={setViewWithSync} />}
               {(view === "openingstock" || view === "stock") && <Settings company={company} setCompany={setCompany} settings={settings} setSettings={setSettings} users={users} setUsers={setUsers} inventory={inventory} setInventory={setInventory} user={currentUser} setView={setViewWithSync} initialTab="stock" />}
-              {view === "calculator" && <OrderCalculator inventory={inventory} recipes={recipes} settings={settings} setView={setViewWithSync} company={company} />}
+              {view === "calculator" && <OrderCalculator inventory={inventory} setInventory={setInventory} recipes={recipes} setRecipes={setRecipes} settings={settings} setView={setViewWithSync} company={company} />}
               {view === "clients" && <Clients setView={setViewWithSync} company={company} />}
               {view === "production" && <ProductionEntry inventory={inventory} setInventory={setInventory} recipes={recipes} productions={productions} setProductions={setProductions} settings={settings} setView={setViewWithSync} user={currentUser} />}
               {view === "receipts" && <ReceiptScanner inventory={inventory} setInventory={setInventory} expenses={expenses} setExpenses={setExpenses} setView={setViewWithSync} />}
@@ -1225,6 +1226,18 @@ export default function App() {
               {view === "balance" && <BalanceSheet productions={productions} expenses={expenses} inventory={inventory} transactions={transactions} company={company} />}
               {view === "cashflow" && <CashFlow productions={productions} expenses={expenses} transactions={transactions} company={company} />}
               {view === "ledger" && <GeneralLedgerView company={company} />}
+              {typeof view === "string" && view.startsWith("metric_breakdown") && (() => {
+                const [, mKey, mYear, mMonth] = view.split(":")
+                return (
+                  <MetricBreakdown
+                    initialMetric={mKey || "cash_received"}
+                    initialYear={mYear ? Number(mYear) : undefined}
+                    initialMonth={mMonth ? Number(mMonth) : undefined}
+                    setView={setViewWithSync}
+                    company={company}
+                  />
+                )
+              })()}
               {view === "shopping" && <ShoppingList inventory={inventory} setInventory={setInventory} company={company} />}
               {view === "invoices" && <Invoices productions={productions} company={company} prefillProd={prefillProd} setPrefillProd={setPrefillProd} isOwner={!currentUser || currentUser?.role === "owner"} />}
               {view === "settings" && <Settings company={company} setCompany={setCompany} settings={settings} setSettings={setSettings} users={users} setUsers={setUsers} inventory={inventory} setInventory={setInventory} user={currentUser} setView={setViewWithSync} initialTab={settingsTab} />}

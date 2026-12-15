@@ -959,6 +959,8 @@ Return ONLY valid JSON with this exact structure, no preamble:
     try {
       const receiptDate = normalizeToIsoDate(parsed.receipt_date)
       const monthStr = receiptDate.slice(0, 7)
+      const isScannedReceipt = Boolean(photo || photoB64)
+      const entrySource = isScannedReceipt ? "scanned_receipt" : "manual_entry"
       const approved = parsed.items.filter(r => r.approved)
       // 3-way routing: inventory (default), expense, or fixed_asset (PPE)
       const inventoryPurchases = approved.filter(r => r.type === "purchase" || (!r.type && r.type !== "expense" && r.type !== "fixed_asset"))
@@ -1011,7 +1013,8 @@ Return ONLY valid JSON with this exact structure, no preamble:
           total: lineTotal,
           cpu,
           stockAdded,
-          destination: "inventory"
+          destination: "inventory",
+          entrySource
         })
       })
 
@@ -1084,7 +1087,8 @@ Return ONLY valid JSON with this exact structure, no preamble:
             cpu: asset.cost,
             stockAdded: 0,
             destination: "fixed_asset",
-            isFixedAsset: true
+            isFixedAsset: true,
+            entrySource
           })
         })
       }
@@ -1123,7 +1127,7 @@ Return ONLY valid JSON with this exact structure, no preamble:
           if (r.type === "purchase") return
 
           let cat = r.category || "Miscellaneous"
-          let source = "receipt"
+          let source = isScannedReceipt ? "receipt" : "manual"
           const key = `${cat}::${source}`
           if (!categoriesMap[key]) {
             categoriesMap[key] = { cat, source, amount: 0, items: [] }

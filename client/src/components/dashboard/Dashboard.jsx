@@ -146,14 +146,19 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
   const monthLabel = today.toLocaleString('default', { month: 'short', year: 'numeric' })
 
   // 4b. BakeWealth 3 Foundation Metrics from Double-Entry General Ledger (Rule 3)
+  const [glYear, setGlYear] = useState(today.getFullYear())
+  const [glMonth, setGlMonth] = useState(today.getMonth() + 1)
   const [glMetrics, setGlMetrics] = useState(null)
   const [loadingGl, setLoadingGl] = useState(false)
+
+  const glMonthLabel = new Date(glYear, glMonth - 1, 1).toLocaleString('default', { month: 'short', year: 'numeric' })
+  const openBreakdown = (metricKey) => setView(`metric_breakdown:${metricKey}:${glYear}:${glMonth}`)
 
   useEffect(() => {
     let isMounted = true
     if (user?.role === "owner" || !user) {
       setLoadingGl(true)
-      fetchDashboardMetrics()
+      fetchDashboardMetrics({ year: glYear, month: glMonth })
         .then(data => {
           if (isMounted) setGlMetrics(data)
         })
@@ -165,7 +170,7 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
         })
     }
     return () => { isMounted = false }
-  }, [user?.role])
+  }, [user?.role, glYear, glMonth])
 
   const cashReceivedGL = glMetrics?.foundationMetrics?.cashReceivedThisMonth != null
     ? glMetrics.foundationMetrics.cashReceivedThisMonth
@@ -176,6 +181,9 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
   const paidAndNotDeliveredGL = glMetrics?.foundationMetrics?.paidForAndNotDelivered != null
     ? glMetrics.foundationMetrics.paidForAndNotDelivered
     : 0
+  const depositOutstandingCount = glMetrics?.foundationMetrics?.depositAndOutstandingCount || 0
+  const depositOutstandingPaid = glMetrics?.foundationMetrics?.depositAndOutstandingDepositPaid || 0
+  const depositOutstandingBalance = glMetrics?.foundationMetrics?.depositAndOutstandingBalance || 0
   const cogsGL = glMetrics?.operationalMetrics?.cogsThisMonth != null
     ? glMetrics.operationalMetrics.cogsThisMonth
     : cost
@@ -185,6 +193,11 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
   const netProfitGL = glMetrics?.operationalMetrics?.netProfitThisMonth != null
     ? glMetrics.operationalMetrics.netProfitThisMonth
     : profit
+  const cashSpentGL = glMetrics?.operationalMetrics?.cashSpentThisMonth || 0
+  const netCashAndBankGL = glMetrics?.operationalMetrics?.netCashAndBankThisMonth != null
+    ? glMetrics.operationalMetrics.netCashAndBankThisMonth
+    : (cashReceivedGL - cashSpentGL)
+  const closingCashAndBankGL = glMetrics?.operationalMetrics?.totalCashAndBank || 0
   const glMargin = revenueGL > 0 ? Math.round((netProfitGL / revenueGL) * 100) : margin
 
   // Greeting logic
@@ -559,11 +572,35 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
       {/* BakeWealth General Ledger Foundation Metrics (Owner Only - Rule 3 & Rulings 1, 2) */}
       {user?.role === "owner" && (
         <div style={{ marginBottom: 16 }}>
-          {/* Top Row: The 3 Core Foundation Metrics */}
+          {/* Top Row: The Core Foundation Metrics */}
           <div style={{ marginBottom: 10, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, color: "var(--gold)" }}>
-              BakeWealth Foundation Metrics — General Ledger
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, color: "var(--gold)" }}>
+                BakeWealth Foundation Metrics — General Ledger
+              </span>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 6, padding: "2px 6px" }}>
+                <select
+                  aria-label="Accounting Month"
+                  value={glMonth}
+                  onChange={e => setGlMonth(Number(e.target.value))}
+                  style={{ border: "none", background: "transparent", color: "var(--text)", fontSize: 11.5, fontWeight: 600, outline: "none", cursor: "pointer" }}
+                >
+                  {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((m, idx) => (
+                    <option key={m} value={idx + 1}>{m}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Accounting Year"
+                  value={glYear}
+                  onChange={e => setGlYear(Number(e.target.value))}
+                  style={{ border: "none", background: "transparent", color: "var(--text)", fontSize: 11.5, fontWeight: 600, outline: "none", cursor: "pointer" }}
+                >
+                  {[today.getFullYear() - 2, today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1].map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <div style={{ display: "flex", gap: 6, fontSize: 11.5, flexWrap: "wrap" }}>
               {[
                 { label: "P&L Statement →", view: "pandl" },
@@ -592,10 +629,15 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 10 }}>
             {/* Metric 1: Cash Received This Month */}
-            <Card style={{ borderTop: "3px solid #2D7A50", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #F9FDF9 0%, var(--panel) 100%)" }}>
+            <Card
+              onClick={() => openBreakdown("cash_received")}
+              style={{ cursor: "pointer", borderTop: "3px solid #2D7A50", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #F9FDF9 0%, var(--panel) 100%)", transition: "transform 0.15s ease" }}
+              onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
+              onMouseLeave={e => e.currentTarget.style.transform = "none"}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 5 }}>
                 <span style={{ fontSize: 9.5, color: "#2D7A50", textTransform: "uppercase", letterSpacing: 0.8, fontWeight: 700 }}>
-                  Cash Received ({monthLabel})
+                  Cash Received ({glMonthLabel})
                 </span>
                 <span style={{ fontSize: 9.5, background: "#E8F5EE", color: "#1D6B40", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
                   Cash In
@@ -604,16 +646,22 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
               <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: "#1D6B40" }}>
                 {fmt(cashReceivedGL)}
               </div>
-              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                All Naira in (Bank & Cash debits)
+              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                <span>Money in (Bank & Cash)</span>
+                <span style={{ color: "#2D7A50", fontWeight: 600 }}>Details →</span>
               </div>
             </Card>
 
             {/* Metric 2: Revenue This Month (Delivered Only) */}
-            <Card style={{ borderTop: "3px solid var(--gold)", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #FFFDF8 0%, var(--panel) 100%)" }}>
+            <Card
+              onClick={() => openBreakdown("revenue")}
+              style={{ cursor: "pointer", borderTop: "3px solid var(--gold)", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #FFFDF8 0%, var(--panel) 100%)", transition: "transform 0.15s ease" }}
+              onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
+              onMouseLeave={e => e.currentTarget.style.transform = "none"}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 5 }}>
                 <span style={{ fontSize: 9.5, color: "var(--gold)", textTransform: "uppercase", letterSpacing: 0.8, fontWeight: 700 }}>
-                  Revenue ({monthLabel})
+                  Revenue ({glMonthLabel})
                 </span>
                 <span style={{ fontSize: 9.5, background: "#FFF4DD", color: "#8C6E52", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
                   Delivered
@@ -622,42 +670,82 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
               <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: "var(--text)" }}>
                 {fmt(revenueGL)}
               </div>
-              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                Delivered orders only (excl. unbaked deposits)
+              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                <span>Delivered orders only</span>
+                <span style={{ color: "var(--gold)", fontWeight: 600 }}>Details →</span>
               </div>
             </Card>
 
             {/* Metric 3: Paid for and Not Delivered */}
-            <Card style={{ borderTop: "3px solid #378ADD", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #F4F8FD 0%, var(--panel) 100%)" }}>
+            <Card
+              onClick={() => openBreakdown("paid_not_delivered")}
+              style={{ cursor: "pointer", borderTop: "3px solid #378ADD", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #F4F8FD 0%, var(--panel) 100%)", transition: "transform 0.15s ease" }}
+              onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
+              onMouseLeave={e => e.currentTarget.style.transform = "none"}
+            >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 5 }}>
                 <span style={{ fontSize: 9.5, color: "#378ADD", textTransform: "uppercase", letterSpacing: 0.8, fontWeight: 700 }}>
                   Paid & Not Delivered
                 </span>
                 <span style={{ fontSize: 9.5, background: "#E8EFFC", color: "#2A5F9A", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
-                  Customer Deposits
+                  Deposits Held
                 </span>
               </div>
               <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: "#2A5F9A" }}>
                 {fmt(paidAndNotDeliveredGL)}
               </div>
-              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
-                Customer Deposits held as liability
+              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                <span>Held as liability until delivery</span>
+                <span style={{ color: "#378ADD", fontWeight: 600 }}>Details →</span>
+              </div>
+            </Card>
+
+            {/* Metric 4: Deposit & Outstanding (Clients who made deposit but not fully paid) */}
+            <Card
+              onClick={() => openBreakdown("deposit_outstanding")}
+              style={{ cursor: "pointer", borderTop: "3px solid #B03A2E", borderRadius: "0 0 12px 12px", padding: "14px 16px", background: "linear-gradient(180deg, #FDF6F5 0%, var(--panel) 100%)", transition: "transform 0.15s ease" }}
+              onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
+              onMouseLeave={e => e.currentTarget.style.transform = "none"}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 5 }}>
+                <span style={{ fontSize: 9.5, color: "#B03A2E", textTransform: "uppercase", letterSpacing: 0.8, fontWeight: 700 }}>
+                  Deposit & Outstanding
+                </span>
+                <span style={{ fontSize: 9.5, background: "#FDEBE9", color: "#912622", padding: "1px 6px", borderRadius: 4, fontWeight: 600 }}>
+                  {depositOutstandingCount} {depositOutstandingCount === 1 ? "Order" : "Orders"}
+                </span>
+              </div>
+              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700, color: "#B03A2E" }}>
+                {fmt(depositOutstandingBalance)}
+              </div>
+              <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                <span>Paid: {fmt(depositOutstandingPaid)}</span>
+                <span style={{ color: "#B03A2E", fontWeight: 600 }}>Details →</span>
               </div>
             </Card>
           </div>
 
-          {/* Secondary Row: Profitability & Operating Results */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 10 }}>
+          {/* Secondary Row: Profitability & Monthly Cash/Bank */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 10 }}>
             {[
-              { label: "Cost of Goods Sold", val: fmt(cogsGL), sub: "Ingredients & packaging", c: "#8C6E52" },
-              { label: "Operating Expenses", val: fmt(opexGL), sub: "Salaries, rent, utilities", c: "#888780" },
-              { label: "Net Profit (Accrual)", val: fmt(netProfitGL), sub: `${glMargin}% net margin`, c: netProfitGL >= 0 ? "#357A52" : "#B03A2E" },
-              { label: "Cash & Bank Balance", val: fmt(glMetrics?.operationalMetrics?.totalCashAndBank || 0), sub: "Cash & Bank Accounts", c: "#2D7A50" },
+              { key: "cogs", label: "Cost of Goods Sold", val: fmt(cogsGL), sub: "Ingredients & packaging", c: "#8C6E52" },
+              { key: "operating_expenses", label: "Operating Expenses", val: fmt(opexGL), sub: "Salaries, rent, utilities", c: "#888780" },
+              { key: "net_profit", label: "Net Profit (Accrual)", val: fmt(netProfitGL), sub: `${glMargin}% net margin`, c: netProfitGL >= 0 ? "#357A52" : "#B03A2E" },
+              { key: "cash_and_bank", label: `Cash & Bank (${glMonthLabel})`, val: `${netCashAndBankGL < 0 ? "−" : ""}${fmt(Math.abs(netCashAndBankGL))}`, sub: `In: ${fmt(cashReceivedGL)} · Bal: ${fmt(closingCashAndBankGL)}`, c: netCashAndBankGL >= 0 ? "#2D7A50" : "#B03A2E" },
             ].map(s => (
-              <Card key={s.label} style={{ borderTop: `2px solid ${s.c}`, borderRadius: "0 0 8px 8px", padding: "11px 14px" }}>
+              <Card
+                key={s.key}
+                onClick={() => openBreakdown(s.key)}
+                style={{ cursor: "pointer", borderTop: `2px solid ${s.c}`, borderRadius: "0 0 8px 8px", padding: "11px 14px", transition: "transform 0.15s ease" }}
+                onMouseEnter={e => e.currentTarget.style.transform = "translateY(-2px)"}
+                onMouseLeave={e => e.currentTarget.style.transform = "none"}
+              >
                 <div style={{ fontSize: 9, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.7, fontWeight: 600, marginBottom: 4 }}>{s.label}</div>
-                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, fontWeight: 700, color: s.label.startsWith("Net Profit") ? s.c : "var(--text)" }}>{s.val}</div>
-                <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2 }}>{s.sub}</div>
+                <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 17, fontWeight: 700, color: (s.key === "net_profit" || s.key === "cash_and_bank") ? s.c : "var(--text)" }}>{s.val}</div>
+                <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2, display: "flex", justifyContent: "space-between", gap: 4 }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.sub}</span>
+                  <span style={{ color: "var(--gold)", fontWeight: 600, flexShrink: 0 }}>→</span>
+                </div>
               </Card>
             ))}
           </div>
