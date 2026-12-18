@@ -115,6 +115,90 @@ class ReversalService {
 
         return await this.reverseJournalEntry(tenantId, entry.id, reason, userId, externalTx);
     }
+
+    /**
+     * Permanently deletes an erroneous journal entry (and its linked original/reversal pair
+     * if one exists) so the ledger remains balanced while clearing mistake records off the books.
+     */
+    async deleteJournalEntry(tenantId, entryId) {
+        if (!tenantId || !entryId) {
+            throw new Error('tenantId and entryId are required');
+        }
+
+        return await prisma.$transaction(async (tx) => {
+            const entry = await tx.journalEntry.findFirst({
+                where: { id: entryId, tenantId },
+                include: {
+                    reversalOf: { select: { id: true, entryNumber: true } },
+                    reversedBy: { select: { id: true, entryNumber: true } }
+                }
+            });
+
+            if (!entry) {
+                throw new Error(`Journal entry ${entryId} not found for this tenant`);
+            }
+
+            const idsToDelete = new Set([entry.id]);
+            const entryNumbers = [entry.entryNumber];
+            if (entry.reversalOf?.id) {
+                idsToDelete.add(entry.reversalOf.id);
+                entryNumbers.push(entry.reversalOf.entryNumber);
+            }
+            if (entry.reversedBy?.id) {
+                idsToDelete.add(entry.reversedBy.id);
+                entryNumbers.push(entry.reversedBy.entryNumber);
+            }
+
+            const idList = Array.from(idsToDelete);
+
+            // Collect any linked Purchase/Expense IDs so Purchases & Expenses stay aligned with Cash & Bank
+            const entriesToDelete = await tx.journalEntry.findMany({
+                where: { tenantId, id: { in: idList } },
+                select: { id: true, sourceType: true, sourceId: true }
+            });
+            const linkedPurchaseIds = entriesToDelete
+                .filter(e => e.sourceType === 'purchase' && e.sourceId)
+                .map(e => e.sourceId);
+            const linkedExpenseIds = entriesToDelete
+                .filter(e => e.sourceType === 'expense' && e.sourceId)
+                .map(e => e.sourceId);
+
+            // Remove linked Purchase & Expense records (by journalEntryId or sourceId)
+            await tx.purchase.deleteMany({
+                where: {
+                    tenantId,
+                    OR: [
+                        { journalEntryId: { in: idList } },
+                        ...(linkedPurchaseIds.length > 0 ? [{ id: { in: linkedPurchaseIds } }] : [])
+                    ]
+                }
+            });
+            await tx.expense.deleteMany({
+                where: {
+                    tenantId,
+                    OR: [
+                        { journalEntryId: { in: idList } },
+                        ...(linkedExpenseIds.length > 0 ? [{ id: { in: linkedExpenseIds } }] : [])
+                    ]
+                }
+            });
+
+            // Break self-referential reversalOfId link before deleting
+            await tx.journalEntry.updateMany({
+                where: { tenantId, id: { in: idList } },
+                data: { reversalOfId: null }
+            });
+
+            await tx.journalEntry.deleteMany({
+                where: { tenantId, id: { in: idList } }
+            });
+
+            return {
+                deletedIds: idList,
+                deletedEntryNumbers: entryNumbers
+            };
+        }, { maxWait: 10000, timeout: 30000 });
+    }
 }
 
 module.exports = new ReversalService();

@@ -14,7 +14,8 @@ import {
   fetchAccountLedger,
   fetchTrialBalance,
   postManualJournalEntry,
-  reverseJournalEntry
+  reverseJournalEntry,
+  deleteJournalEntry
 } from "../../lib/accountingApi.js"
 import {
   BookOpen,
@@ -22,6 +23,7 @@ import {
   RefreshCw,
   PlusCircle,
   RotateCcw,
+  Trash2,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
@@ -167,6 +169,20 @@ export function GeneralLedgerView({ company }) {
       alert("Reversal failed: " + (err.message || "Unknown error"))
     } finally {
       setSubmittingReversal(false)
+    }
+  }
+
+  const handleClearEntry = async (line) => {
+    if (!line?.journalEntryId) return
+    const ok = window.confirm(
+      `Permanently clear ${line.entryNumber || "this entry"} (${line.memo || ""})?\n\nThis removes the erroneous record (and any linked reversal pair) completely off the ledger.`
+    )
+    if (!ok) return
+    try {
+      await deleteJournalEntry(line.journalEntryId)
+      loadLedger()
+    } catch (err) {
+      alert("Clear failed: " + (err.message || "Unknown error"))
     }
   }
 
@@ -350,15 +366,28 @@ export function GeneralLedgerView({ company }) {
                           {fmt(line.runningBalance)}
                         </td>
                         <td style={{ padding: "9px 12px", textAlign: "center" }}>
-                          {line.journalEntryId && line.sourceType === "manual" && (
-                            <button
-                              onClick={() => setReversingEntryId(line.journalEntryId)}
-                              style={{ background: "none", border: "none", color: "#BA7517", cursor: "pointer", fontSize: 11, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 3 }}
-                              title="Post reversing entry (Ruling 5)"
-                            >
-                              <RotateCcw size={11} /> Reverse
-                            </button>
-                          )}
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            {line.status === "REVERSED" ? (
+                              <Badge color="gray">Reversed</Badge>
+                            ) : line.journalEntryId ? (
+                              <button
+                                onClick={() => setReversingEntryId(line.journalEntryId)}
+                                style={{ background: "none", border: "none", color: "#BA7517", cursor: "pointer", fontSize: 11, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 3 }}
+                                title="Post reversing entry"
+                              >
+                                <RotateCcw size={11} /> Reverse
+                              </button>
+                            ) : null}
+                            {line.journalEntryId && (
+                              <button
+                                onClick={() => handleClearEntry(line)}
+                                style={{ background: "none", border: "none", color: "#B03A2E", cursor: "pointer", fontSize: 11, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 3 }}
+                                title="Permanently clear this erroneous record (and linked reversal pair)"
+                              >
+                                <Trash2 size={11} /> Clear
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))

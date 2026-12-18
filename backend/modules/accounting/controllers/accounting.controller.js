@@ -157,6 +157,17 @@ const reverseEntry = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    Permanently clear/delete an erroneous journal entry (and linked reversal pair)
+ * @route   DELETE /api/accounting/journal/:id
+ * @access  Private (Owner only)
+ */
+const deleteEntry = asyncHandler(async (req, res) => {
+    const tenantId = req.user.tenantId;
+    const result = await reversalService.deleteJournalEntry(tenantId, req.params.id);
+    res.json(result);
+});
+
+/**
  * @desc    Mark order as baked (Dr 1160 Finished Goods / Cr 1140 Raw Materials)
  * @route   POST /api/accounting/orders/:id/bake
  * @access  Private
@@ -592,6 +603,7 @@ module.exports = {
     postManualEntry,
     getAccountLedger,
     reverseEntry,
+    deleteEntry,
     bakeOrder,
     deliverOrder,
     cancelOrder,

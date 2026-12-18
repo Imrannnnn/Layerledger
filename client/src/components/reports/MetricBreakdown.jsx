@@ -13,10 +13,10 @@
  * ----------------------------------------------------------------------------
  */
 import React, { useState, useEffect } from "react"
-import { ArrowLeft, Calendar, Coins, TrendingUp, Package, Receipt, Landmark, Wallet, Clock } from "lucide-react"
+import { ArrowLeft, Calendar, Coins, TrendingUp, Package, Receipt, Landmark, Wallet, Clock, Trash2 } from "lucide-react"
 import { Card, Btn, Badge, SHead, Spinner } from "../common/ui.jsx"
 import { fmt } from "../../lib/helpers.js"
-import { fetchDashboardBreakdown } from "../../lib/accountingApi.js"
+import { fetchDashboardBreakdown, deleteJournalEntry } from "../../lib/accountingApi.js"
 
 const METRIC_DEFS = [
   { key: "cash_received", label: "Cash Received", desc: "All cash & bank inflows received from customers in the selected month.", color: "#2D7A50", icon: Coins },
@@ -40,6 +40,8 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [cashScope, setCashScope] = useState("cumulative") // "monthly" | "cumulative"
+  const [reloadKey, setReloadKey] = useState(0)
+  const [clearingId, setClearingId] = useState("")
 
   useEffect(() => {
     if (initialMetric) setMetric(initialMetric)
@@ -60,14 +62,34 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [metric, year, month])
+  }, [metric, year, month, reloadKey])
+
+  const handleClearEntry = async (row) => {
+    if (!row?.entryId || clearingId) return
+    const ok = window.confirm(
+      `Permanently clear ${row.entryNumber || "this entry"} (${row.memo || ""})?\n\nThis removes the erroneous record (and any linked reversal pair) completely off the ledger while keeping your books balanced.`
+    )
+    if (!ok) return
+    setClearingId(row.entryId)
+    setError("")
+    try {
+      await deleteJournalEntry(row.entryId)
+      setReloadKey(k => k + 1)
+    } catch (err) {
+      setError(err?.message || "Failed to clear journal entry")
+    } finally {
+      setClearingId("")
+    }
+  }
 
   const activeDef = METRIC_DEFS.find(m => m.key === metric) || METRIC_DEFS[0]
   const summary = data?.summary || {}
   const items = data?.items || []
   const cumulativeItems = data?.cumulativeItems || []
   const displayedItems = (metric === "cash_and_bank" && cashScope === "cumulative") ? cumulativeItems : items
-  const sourceBreakdown = summary?.sourceBreakdown || []
+  const sourceBreakdown = (metric === "cash_and_bank" && cashScope === "monthly")
+    ? (summary?.monthlySourceBreakdown || [])
+    : (summary?.sourceBreakdown || [])
   const monthTitle = `${MONTH_NAMES[(month - 1) % 12]} ${year}`
   const years = [now.getFullYear() - 2, now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1]
 
@@ -105,7 +127,7 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
             <Calendar size={14} color="var(--gold)" />
             <select
               value={month}
-              onChange={e => setMonth(Number(e.target.value))}
+              onChange={e => { setMonth(Number(e.target.value)); if (metric === "cash_and_bank") setCashScope("monthly") }}
               style={{ border: "none", background: "transparent", color: "var(--text)", fontSize: 13, fontWeight: 600, outline: "none", cursor: "pointer" }}
             >
               {MONTH_NAMES.map((mName, idx) => (
@@ -114,7 +136,7 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
             </select>
             <select
               value={year}
-              onChange={e => setYear(Number(e.target.value))}
+              onChange={e => { setYear(Number(e.target.value)); if (metric === "cash_and_bank") setCashScope("monthly") }}
               style={{ border: "none", background: "transparent", color: "var(--text)", fontSize: 13, fontWeight: 600, outline: "none", cursor: "pointer" }}
             >
               {years.map(y => (
@@ -229,7 +251,9 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
               <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.8, fontWeight: 700, marginBottom: 4 }}>
                 {metric === "deposit_outstanding" ? "Orders With Partial Payment" : "Recorded Entries"}
               </div>
-              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700 }}>{summary.count || 0}</div>
+              <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 22, fontWeight: 700 }}>
+                {metric === "cash_and_bank" ? displayedItems.length : (summary.count || 0)}
+              </div>
             </Card>
           </div>
 
@@ -239,10 +263,14 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                 <div>
                   <div style={{ fontFamily: "'Playfair Display', serif", fontSize: 15, fontWeight: 600 }}>
-                    What Built Your Closing Balance ({fmt(summary.closingBalance || 0)})
+                    {cashScope === "monthly"
+                      ? `What Built ${monthTitle} Cash & Bank (${fmt(summary.netMonthlyFlow || 0)})`
+                      : `What Built Your Closing Balance (${fmt(summary.closingBalance || 0)})`}
                   </div>
                   <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                    Grouped by transaction source up to the end of {monthTitle}. Large unexpected amounts here show exactly where a miscalculation or duplicate entry came from.
+                    {cashScope === "monthly"
+                      ? `Grouped by transaction source for ${monthTitle} only.`
+                      : `Grouped by transaction source up to the end of ${monthTitle}. Large unexpected amounts here show exactly where a miscalculation or duplicate entry came from.`}
                   </div>
                 </div>
               </div>
@@ -283,39 +311,64 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
                     : `Itemized Details (${displayedItems.length})`}
                 </div>
                 {metric === "cash_and_bank" && (
-                  <div style={{ display: "inline-flex", background: "var(--border)", borderRadius: 7, padding: 2, gap: 2 }}>
-                    <button
-                      type="button"
-                      onClick={() => setCashScope("cumulative")}
-                      style={{
-                        padding: "4px 10px",
-                        borderRadius: 5,
-                        border: "none",
-                        background: cashScope === "cumulative" ? "var(--panel)" : "transparent",
-                        color: cashScope === "cumulative" ? "var(--gold)" : "var(--muted)",
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        cursor: "pointer"
-                      }}
-                    >
-                      All Closing Balance ({cumulativeItems.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCashScope("monthly")}
-                      style={{
-                        padding: "4px 10px",
-                        borderRadius: 5,
-                        border: "none",
-                        background: cashScope === "monthly" ? "var(--panel)" : "transparent",
-                        color: cashScope === "monthly" ? "var(--gold)" : "var(--muted)",
-                        fontSize: 11.5,
-                        fontWeight: 600,
-                        cursor: "pointer"
-                      }}
-                    >
-                      {monthTitle} Only ({items.length})
-                    </button>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <div style={{ display: "inline-flex", background: "var(--border)", borderRadius: 7, padding: 2, gap: 2 }}>
+                      <button
+                        type="button"
+                        onClick={() => setCashScope("cumulative")}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 5,
+                          border: "none",
+                          background: cashScope === "cumulative" ? "var(--panel)" : "transparent",
+                          color: cashScope === "cumulative" ? "var(--gold)" : "var(--muted)",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer"
+                        }}
+                      >
+                        All Closing Balance ({cumulativeItems.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCashScope("monthly")}
+                        style={{
+                          padding: "4px 10px",
+                          borderRadius: 5,
+                          border: "none",
+                          background: cashScope === "monthly" ? "var(--panel)" : "transparent",
+                          color: cashScope === "monthly" ? "var(--gold)" : "var(--muted)",
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer"
+                        }}
+                      >
+                        {monthTitle} Only ({items.length})
+                      </button>
+                    </div>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 6, padding: "3px 8px" }}>
+                      <Calendar size={12} color="var(--gold)" />
+                      <select
+                        aria-label="Filter breakdown month"
+                        value={month}
+                        onChange={e => { setMonth(Number(e.target.value)); setCashScope("monthly") }}
+                        style={{ border: "none", background: "transparent", color: "var(--text)", fontSize: 12, fontWeight: 600, outline: "none", cursor: "pointer" }}
+                      >
+                        {MONTH_NAMES.map((mName, idx) => (
+                          <option key={mName} value={idx + 1}>{mName}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Filter breakdown year"
+                        value={year}
+                        onChange={e => { setYear(Number(e.target.value)); setCashScope("monthly") }}
+                        style={{ border: "none", background: "transparent", color: "var(--text)", fontSize: 12, fontWeight: 600, outline: "none", cursor: "pointer" }}
+                      >
+                        {years.map(y => (
+                          <option key={y} value={y}>{y}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 )}
               </div>
@@ -366,7 +419,7 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
                   <thead>
                     <tr style={{ background: "#EDE5D6", textAlign: "left" }}>
-                      {["Date", "Entry #", "Account", "Source", ...(metric === "net_profit" ? ["Group"] : []), "Description / Memo", ...(metric === "cash_and_bank" ? ["In (+)", "Out (−)"] : ["Amount"])].map(h => (
+                      {["Date", "Entry #", "Account", "Source", ...(metric === "net_profit" ? ["Group"] : []), "Description / Memo", ...(metric === "cash_and_bank" ? ["In (+)", "Out (−)"] : ["Amount"]), "Action"].map(h => (
                         <th key={h} style={{ padding: "10px 12px", fontSize: 10.5, textTransform: "uppercase", letterSpacing: 0.7, color: "var(--muted)", fontWeight: 600, whiteSpace: "nowrap" }}>{h}</th>
                       ))}
                     </tr>
@@ -411,6 +464,32 @@ export function MetricBreakdown({ initialMetric = "cash_received", initialYear, 
                             {row.amount < 0 ? `−${fmt(Math.abs(row.amount))}` : fmt(row.amount)}
                           </td>
                         )}
+                        <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
+                          {row.entryId ? (
+                            <button
+                              type="button"
+                              disabled={clearingId === row.entryId}
+                              onClick={() => handleClearEntry(row)}
+                              style={{
+                                background: "none",
+                                border: "1px solid #E5B8B4",
+                                borderRadius: 6,
+                                padding: "3px 8px",
+                                color: "#B03A2E",
+                                cursor: clearingId === row.entryId ? "wait" : "pointer",
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 4
+                              }}
+                              title="Permanently clear this erroneous record (and its linked reversal pair) off the ledger"
+                            >
+                              <Trash2 size={11} />
+                              {clearingId === row.entryId ? "Clearing..." : "Clear"}
+                            </button>
+                          ) : "—"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

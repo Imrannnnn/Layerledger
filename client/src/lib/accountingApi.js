@@ -114,6 +114,12 @@ export async function reverseJournalEntry(journalId, reason) {
   });
 }
 
+export async function deleteJournalEntry(journalId) {
+  return request(`/api/accounting/journal/${journalId}`, {
+    method: 'DELETE'
+  });
+}
+
 // ══════════════════════════════════════════════════════════════════════════════
 // ORDER ACCOUNTING ACTIONS
 // ══════════════════════════════════════════════════════════════════════════════

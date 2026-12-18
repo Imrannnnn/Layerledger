@@ -221,11 +221,13 @@ class JournalService {
             include: {
                 journalEntry: {
                     select: {
+                        id: true,
                         entryNumber: true,
                         entryDate: true,
                         memo: true,
                         sourceType: true,
-                        sourceId: true
+                        sourceId: true,
+                        status: true
                     }
                 }
             },
@@ -260,7 +262,9 @@ class JournalService {
 
             return {
                 id: line.id,
+                journalEntryId: line.journalEntry.id,
                 entryNumber: line.journalEntry.entryNumber,
+                status: line.journalEntry.status,
                 entryDate: line.journalEntry.entryDate,
                 memo: line.description || line.journalEntry.memo,
                 sourceType: line.journalEntry.sourceType,

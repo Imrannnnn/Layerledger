@@ -47,7 +47,7 @@ class CashFlowService {
             where: {
                 tenantId,
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { gte: startDate, lte: endDate }
                 }
             },
@@ -182,7 +182,7 @@ class CashFlowService {
                 tenantId,
                 account: { accountCode: { in: ['1100', '1110'] } },
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { lt: startDate }
                 }
             }

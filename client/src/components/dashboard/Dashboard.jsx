@@ -150,6 +150,8 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
   const [glMonth, setGlMonth] = useState(today.getMonth() + 1)
   const [glMetrics, setGlMetrics] = useState(null)
   const [loadingGl, setLoadingGl] = useState(false)
+  const [glError, setGlError] = useState("")
+  const [glReloadKey, setGlReloadKey] = useState(0)
 
   const glMonthLabel = new Date(glYear, glMonth - 1, 1).toLocaleString('default', { month: 'short', year: 'numeric' })
   const openBreakdown = (metricKey) => setView(`metric_breakdown:${metricKey}:${glYear}:${glMonth}`)
@@ -158,19 +160,21 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
     let isMounted = true
     if (user?.role === "owner" || !user) {
       setLoadingGl(true)
+      setGlError("")
       fetchDashboardMetrics({ year: glYear, month: glMonth })
         .then(data => {
           if (isMounted) setGlMetrics(data)
         })
         .catch(err => {
           console.warn("Unable to fetch GL dashboard foundation metrics:", err)
+          if (isMounted) setGlError(err?.message || "Unable to load General Ledger metrics")
         })
         .finally(() => {
           if (isMounted) setLoadingGl(false)
         })
     }
     return () => { isMounted = false }
-  }, [user?.role, glYear, glMonth])
+  }, [user?.role, glYear, glMonth, glReloadKey])
 
   const cashReceivedGL = glMetrics?.foundationMetrics?.cashReceivedThisMonth != null
     ? glMetrics.foundationMetrics.cashReceivedThisMonth
@@ -600,6 +604,30 @@ export function Dashboard({ productions, inventory, expenses, setView, user, ten
                   ))}
                 </select>
               </div>
+              {loadingGl && (
+                <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 600 }}>Loading…</span>
+              )}
+              {!loadingGl && glError && (
+                <button
+                  type="button"
+                  onClick={() => setGlReloadKey(k => k + 1)}
+                  style={{ fontSize: 11, color: "#B03A2E", background: "#FDEBE9", border: "1px solid #E5B8B4", borderRadius: 6, padding: "2px 8px", cursor: "pointer", fontWeight: 600 }}
+                >
+                  Failed to load · Retry
+                </button>
+              )}
+              {!loadingGl && !glError && glMetrics?.latestEntryPeriod && (glMetrics.latestEntryPeriod.year !== glYear || glMetrics.latestEntryPeriod.month !== glMonth) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGlYear(glMetrics.latestEntryPeriod.year)
+                    setGlMonth(glMetrics.latestEntryPeriod.month)
+                  }}
+                  style={{ fontSize: 11, color: "var(--gold)", background: "rgba(200,145,42,0.1)", border: "1px solid rgba(200,145,42,0.3)", borderRadius: 6, padding: "2px 8px", cursor: "pointer", fontWeight: 600 }}
+                >
+                  Jump to {new Date(glMetrics.latestEntryPeriod.year, glMetrics.latestEntryPeriod.month - 1, 1).toLocaleString("default", { month: "short", year: "numeric" })} →
+                </button>
+              )}
             </div>
             <div style={{ display: "flex", gap: 6, fontSize: 11.5, flexWrap: "wrap" }}>
               {[

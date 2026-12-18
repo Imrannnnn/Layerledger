@@ -476,6 +476,42 @@ const deleteAllPurchases = asyncHandler(async (req, res) => {
     const tenantId = req.user.tenantId;
 
     const result = await prisma.$transaction(async (tx) => {
+        const purchases = await tx.purchase.findMany({
+            where: { tenantId },
+            select: { id: true, journalEntryId: true }
+        });
+        const purchaseIds = purchases.map(p => p.id);
+        const jeIds = purchases.map(p => p.journalEntryId).filter(Boolean);
+
+        // Also delete all linked purchase journal entries (and their reversals) so Cash & Bank stays aligned
+        if (purchaseIds.length > 0 || jeIds.length > 0) {
+            const linkedEntries = await tx.journalEntry.findMany({
+                where: {
+                    tenantId,
+                    OR: [
+                        ...(jeIds.length > 0 ? [{ id: { in: jeIds } }] : []),
+                        ...(purchaseIds.length > 0 ? [{ sourceType: 'purchase', sourceId: { in: purchaseIds } }] : [])
+                    ]
+                },
+                select: { id: true }
+            });
+            const baseIds = linkedEntries.map(e => e.id);
+            if (baseIds.length > 0) {
+                const reversals = await tx.journalEntry.findMany({
+                    where: { tenantId, reversalOfId: { in: baseIds } },
+                    select: { id: true }
+                });
+                const allJeIds = Array.from(new Set([...baseIds, ...reversals.map(r => r.id)]));
+                await tx.journalEntry.updateMany({
+                    where: { tenantId, id: { in: allJeIds } },
+                    data: { reversalOfId: null }
+                });
+                await tx.journalEntry.deleteMany({
+                    where: { tenantId, id: { in: allJeIds } }
+                });
+            }
+        }
+
         // Unlink itemId from purchases before deletion to avoid foreign key conflicts
         await tx.purchase.updateMany({
             where: { tenantId, itemId: { not: null } },

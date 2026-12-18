@@ -19,7 +19,7 @@ class TrialBalanceService {
             where: {
                 tenantId,
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { lte: asOfDate }
                 }
             },

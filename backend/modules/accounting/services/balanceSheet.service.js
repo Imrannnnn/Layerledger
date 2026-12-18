@@ -24,7 +24,7 @@ class BalanceSheetService {
             where: {
                 tenantId,
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { lte: asOfDate }
                 }
             },

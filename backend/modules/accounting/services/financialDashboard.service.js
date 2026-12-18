@@ -26,7 +26,7 @@ class FinancialDashboardService {
             where: {
                 tenantId,
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { gte: startOfMonth, lte: endOfMonth }
                 }
             },
@@ -50,13 +50,16 @@ class FinancialDashboardService {
             const code = line.account.accountCode;
             const isCashOrBank = code === '1100' || code === '1110';
             const isInternalTransfer = line.journalEntry.sourceType === 'bank_transfer';
+            const isReversal = line.journalEntry.sourceType === 'reversal';
 
             if (isCashOrBank && !isInternalTransfer) {
                 const debit = parseFloat(line.debit.toString());
                 const credit = parseFloat(line.credit.toString());
 
-                cashReceivedThisMonth += debit;
-                cashSpentThisMonth += credit;
+                if (!isReversal) {
+                    cashReceivedThisMonth += debit;
+                    cashSpentThisMonth += credit;
+                }
                 if (code === '1100') cashOnHandThisMonth += (debit - credit);
                 if (code === '1110') bankBalanceThisMonth += (debit - credit);
             }
@@ -119,7 +122,7 @@ class FinancialDashboardService {
                     where: {
                         tenantId,
                         accountId: { in: targetAccounts.map(a => a.id) },
-                        journalEntry: { status: 'POSTED', entryDate: { lte: endOfMonth } }
+                        journalEntry: { status: { in: ['POSTED', 'REVERSED'] }, entryDate: { lte: endOfMonth } }
                     },
                     _sum: { debit: true, credit: true }
                 });
@@ -192,6 +195,19 @@ class FinancialDashboardService {
             depositAndOutstandingBalance = 0;
         }
 
+        let latestEntryPeriod = null;
+        if (monthlyLines.length === 0) {
+            const latestEntry = await prisma.journalEntry.findFirst({
+                where: { tenantId, status: { in: ['POSTED', 'REVERSED'] } },
+                orderBy: { entryDate: 'desc' },
+                select: { entryDate: true }
+            });
+            if (latestEntry?.entryDate) {
+                const d = new Date(latestEntry.entryDate);
+                latestEntryPeriod = { year: d.getFullYear(), month: d.getMonth() + 1 };
+            }
+        }
+
         return {
             period: {
                 year,
@@ -199,6 +215,7 @@ class FinancialDashboardService {
                 startDate: startOfMonth,
                 endDate: endOfMonth
             },
+            latestEntryPeriod,
             foundationMetrics: {
                 cashReceivedThisMonth,
                 revenueThisMonth,
@@ -238,6 +255,7 @@ class FinancialDashboardService {
             id: line.id,
             entryId: line.journalEntryId,
             entryNumber: line.journalEntry?.entryNumber || '',
+            entryStatus: line.journalEntry?.status || 'POSTED',
             date: line.journalEntry?.entryDate || null,
             sourceType: line.journalEntry?.sourceType || '',
             sourceLabel: getSourceLabel(line.journalEntry?.sourceType, line.journalEntry?.memo, line.description),
@@ -313,7 +331,7 @@ class FinancialDashboardService {
                 where: {
                     tenantId,
                     account: { accountCode: '2120' },
-                    journalEntry: { status: 'POSTED', entryDate: { lte: endOfMonth } }
+                    journalEntry: { status: { in: ['POSTED', 'REVERSED'] }, entryDate: { lte: endOfMonth } }
                 },
                 include: { account: true, journalEntry: true },
                 orderBy: { journalEntry: { entryDate: 'desc' } },
@@ -345,7 +363,7 @@ class FinancialDashboardService {
             where: {
                 tenantId,
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { gte: startOfMonth, lte: endOfMonth }
                 }
             },
@@ -360,7 +378,7 @@ class FinancialDashboardService {
         if (metric === 'cash_received') {
             for (const l of monthlyLines) {
                 const code = l.account.accountCode;
-                if ((code === '1100' || code === '1110') && l.journalEntry.sourceType !== 'bank_transfer') {
+                if ((code === '1100' || code === '1110') && l.journalEntry.sourceType !== 'bank_transfer' && l.journalEntry.sourceType !== 'reversal') {
                     const debit = parseFloat(l.debit.toString());
                     if (debit > 0) {
                         totalAmount += debit;
@@ -419,20 +437,40 @@ class FinancialDashboardService {
             extraSummary.operatingExpenses = parseFloat(opex.toFixed(2));
         } else if (metric === 'cash_and_bank') {
             let totalIn = 0, totalOut = 0;
+            const monthlySourceMap = new Map();
             for (const l of monthlyLines) {
                 const code = l.account.accountCode;
                 if ((code === '1100' || code === '1110') && l.journalEntry.sourceType !== 'bank_transfer') {
                     const debit = parseFloat(l.debit.toString());
                     const credit = parseFloat(l.credit.toString());
+                    const net = debit - credit;
                     totalIn += debit;
                     totalOut += credit;
-                    items.push(formatLine(l, debit - credit));
+                    items.push(formatLine(l, net));
+
+                    const sType = l.journalEntry?.sourceType || 'other';
+                    if (!monthlySourceMap.has(sType)) {
+                        monthlySourceMap.set(sType, { sourceType: sType, totalIn: 0, totalOut: 0, net: 0, count: 0 });
+                    }
+                    const bucket = monthlySourceMap.get(sType);
+                    bucket.totalIn += debit;
+                    bucket.totalOut += credit;
+                    bucket.net += net;
+                    bucket.count += 1;
                 }
             }
             totalAmount = totalIn - totalOut;
             extraSummary.cashInThisMonth = parseFloat(totalIn.toFixed(2));
             extraSummary.cashOutThisMonth = parseFloat(totalOut.toFixed(2));
             extraSummary.netMonthlyFlow = parseFloat((totalIn - totalOut).toFixed(2));
+            extraSummary.monthlySourceBreakdown = Array.from(monthlySourceMap.values())
+                .map(b => ({
+                    ...b,
+                    totalIn: parseFloat(b.totalIn.toFixed(2)),
+                    totalOut: parseFloat(b.totalOut.toFixed(2)),
+                    net: parseFloat(b.net.toFixed(2))
+                }))
+                .sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
 
             const cashAccounts = await prisma.account.findMany({
                 where: { tenantId, accountCode: { in: ['1100', '1110'] } },
@@ -447,7 +485,7 @@ class FinancialDashboardService {
                     where: {
                         tenantId,
                         accountId: { in: cashIds },
-                        journalEntry: { status: 'POSTED', entryDate: { lte: endOfMonth } }
+                        journalEntry: { status: { in: ['POSTED', 'REVERSED'] }, entryDate: { lte: endOfMonth } }
                     },
                     _sum: { debit: true, credit: true }
                 });
@@ -466,7 +504,7 @@ class FinancialDashboardService {
                     where: {
                         tenantId,
                         accountId: { in: cashIds },
-                        journalEntry: { status: 'POSTED', entryDate: { lte: endOfMonth } }
+                        journalEntry: { status: { in: ['POSTED', 'REVERSED'] }, entryDate: { lte: endOfMonth } }
                     },
                     include: { account: true, journalEntry: true },
                     orderBy: { journalEntry: { entryDate: 'desc' } }

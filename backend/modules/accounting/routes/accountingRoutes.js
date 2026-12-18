@@ -20,6 +20,7 @@ router.get('/journal', accountingController.getJournalEntries);
 router.get('/journal/:id', accountingController.getJournalEntryById);
 router.post('/journal', restrictTo('owner'), accountingController.postManualEntry);
 router.post('/journal/:id/reverse', restrictTo('owner'), accountingController.reverseEntry);
+router.delete('/journal/:id', restrictTo('owner'), accountingController.deleteEntry);
 
 // General Ledger inquiry
 router.get('/ledger/:accountCode', accountingController.getAccountLedger);

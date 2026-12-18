@@ -744,8 +744,8 @@ export default function App() {
 
   const role = currentUser?.role || "owner"
   const nav = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "production", "customer_service"] },
     { id: "home", label: "BakeWealth Home", icon: HomeIcon, roles: ["owner", "production", "customer_service"] },
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "production", "customer_service"] },
     { id: "_ops", label: "Operations", icon: null, roles: ["owner", "production", "customer_service"], divider: true },
     { id: "masterlist", label: "Master List", icon: Layers, roles: ["owner", "production"] },
     { id: "stockadjust", label: "Stock Adjustment", icon: ClipboardCheck, roles: ["owner", "production"] },

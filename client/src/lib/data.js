@@ -248,7 +248,8 @@ const mapServerPurchaseToLocal = (pur) => ({
   itemId: pur.itemId || null,
   unitSize: pur.unitSize != null ? Number(pur.unitSize) : 0,
   price: pur.price != null ? Number(pur.price) : 0,
-  cpu: pur.cpu != null ? Number(pur.cpu) : 0
+  cpu: pur.cpu != null ? Number(pur.cpu) : 0,
+  notes: pur.notes || ""
 })
 
 const mapServerInvoiceToLocal = (inv) => ({
@@ -1579,7 +1580,7 @@ const syncPurchasesList = async (headers, localPurchases) => {
         date: parsedDate,
         supplier: pur.supplier || "Market Run",
         amount: Number(pur.total || 0),
-        notes: `${pur.item || "Ingredient"} — Qty: ${pur.qty || 1} (added: ${pur.stockAdded || 0})`,
+        notes: pur.notes || `${pur.item || "Ingredient"} — Qty: ${pur.qty || 1} (added: ${pur.stockAdded || 0})`,
         itemId: pur.itemId || null,
         unitSize: Number(pur.unitSize || 0),
         qty: Number(pur.qty || 0),
@@ -1590,7 +1591,13 @@ const syncPurchasesList = async (headers, localPurchases) => {
         ...(pur.entrySource ? { entrySource: pur.entrySource } : {})
       }
       if (sPur) {
-        if (sPur.amount !== body.amount || sPur.supplier !== body.supplier || (sPur.notes || "") !== body.notes || sPur.itemId !== body.itemId || sPur.stockAdded !== body.stockAdded) {
+        const changed =
+          Math.abs(Number(sPur.amount || 0) - body.amount) > 0.01 ||
+          (sPur.supplier || "") !== (body.supplier || "") ||
+          (sPur.notes || "") !== (body.notes || "") ||
+          (sPur.itemId || null) !== (body.itemId || null) ||
+          Math.abs(Number(sPur.stockAdded || 0) - body.stockAdded) > 0.0001
+        if (changed) {
           return fetchWithTimeout(`${apiUrl}/api/purchases/${pur.id}`, {
             method: "PUT",
             headers,

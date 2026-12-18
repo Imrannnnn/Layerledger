@@ -47,7 +47,7 @@ class ProfitLossService {
             where: {
                 tenantId,
                 journalEntry: {
-                    status: 'POSTED',
+                    status: { in: ['POSTED', 'REVERSED'] },
                     entryDate: { gte: startDate, lte: endDate }
                 }
             },
